@@ -15,7 +15,6 @@ enum class EntityRemoveMode
 };
 struct Scene
 {
-
     EntityStorage entity_storage;
     ParticleStorage particle_storage;
 

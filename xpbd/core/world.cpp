@@ -6,7 +6,7 @@
 #include "../solver/volume_constraints.hpp"
 #include "../solver/actuators.hpp"
 #include "../solver/collision.hpp"
-#include "cluster.hpp"
+#include "scene.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -18,99 +18,97 @@
 
 namespace xpbd
 {
-World::World() : deltaTick(std::chrono::duration<double>(timeScale / tickRate))
+World::World() : delta_tick(std::chrono::duration<double>(time_scale / tick_rate))
 {
-    updateThread = std::thread(&World::update_loop, this);
+    update_thread = std::thread(&World::update_loop, this);
 }
 
 World::~World()
 {
     stop_update();
-    if (updateThread.joinable())
-        updateThread.join();
+    if (update_thread.joinable())
+        update_thread.join();
 }
 
 void World::pause_update()
 {
-    std::lock_guard<std::mutex> lock(updateMutex);
-    updateState = UpdateState::Paused;
-    updateCv.notify_all();
+    std::lock_guard<std::mutex> lock(update_mutex);
+    update_state = UpdateState::Paused;
+    update_cv.notify_all();
 }
 
 void World::resume_update()
 {
-    std::lock_guard<std::mutex> lock(updateMutex);
-    updateState = UpdateState::Running;
-    nextUpdateTimePoint = std::chrono::steady_clock::now();
-    updateCv.notify_all();
+    std::lock_guard<std::mutex> lock(update_mutex);
+    update_state = UpdateState::Running;
+    next_update_time_point = std::chrono::steady_clock::now();
+    update_cv.notify_all();
 }
 
 void World::step_once_update()
 {
-    std::lock_guard<std::mutex> lock(updateMutex);
-    updateState = UpdateState::StepOnce;
-    nextUpdateTimePoint = std::chrono::steady_clock::now();
-    updateCv.notify_all();
+    std::lock_guard<std::mutex> lock(update_mutex);
+    update_state = UpdateState::StepOnce;
+    next_update_time_point = std::chrono::steady_clock::now();
+    update_cv.notify_all();
 }
 
 void World::stop_update()
 {
     {
-        std::lock_guard<std::mutex> lock(updateMutex);
-        updateState = UpdateState::Stopped;
+        std::lock_guard<std::mutex> lock(update_mutex);
+        update_state = UpdateState::Stopped;
     }
-    updateCv.notify_all();
+    update_cv.notify_all();
 }
 
 void World::update_loop()
 {
-    std::unique_lock<std::mutex> lock(updateMutex);
-    nextUpdateTimePoint = std::chrono::steady_clock::now();
+    std::unique_lock<std::mutex> lock(update_mutex);
+    next_update_time_point = std::chrono::steady_clock::now();
 
-    while (updateState != UpdateState::Stopped)
+    while (update_state != UpdateState::Stopped)
     {
-        updateCv.wait(lock, [this]
-                      { return updateState == UpdateState::Running ||
-                               updateState == UpdateState::StepOnce ||
-                               updateState == UpdateState::Stopped; });
-        if (updateState == UpdateState::Stopped)
+        update_cv.wait(lock, [this]
+                      { return update_state == UpdateState::Running ||
+                               update_state == UpdateState::StepOnce ||
+                               update_state == UpdateState::Stopped; });
+        if (update_state == UpdateState::Stopped)
             break;
 
         lock.unlock();
         const auto start = std::chrono::steady_clock::now();
         step();
-        lastStepTime = std::chrono::steady_clock::now() - start;
-
+        last_step_time = std::chrono::steady_clock::now() - start;
         {
-            std::lock_guard<std::mutex> sceneLock(sceneMutex);
-            auto snapshot = make_draw_snapshot();
-            std::lock_guard<std::mutex> drawLock(clusterDrawMutex);
-            clusterDraw = std::move(snapshot);
-            newFrame = true;
+            std::lock_guard<std::mutex> scene_lock(scene_mutex);
+            std::lock_guard<std::mutex> draw_lock(draw_scene_mutex);
+            draw_scene = scene;
+            new_frame = true;
         }
         execute_enqueued_commands();
 
         lock.lock();
-        if (updateState == UpdateState::StepOnce)
+        if (update_state == UpdateState::StepOnce)
         {
-            updateState = UpdateState::Paused;
+            update_state = UpdateState::Paused;
             continue;
         }
 
-        nextUpdateTimePoint += deltaTick;
-        updateCv.wait_until(lock, nextUpdateTimePoint,
+        next_update_time_point += delta_tick;
+        update_cv.wait_until(lock, next_update_time_point,
                             [this]
-                            { return updateState != UpdateState::Running; });
+                            { return update_state != UpdateState::Running; });
     }
 }
 
 void World::step()
 {
-    std::lock_guard<std::mutex> lock(sceneMutex);
-    if (substeps == 0 || tickRate <= 0.0f)
+    std::lock_guard<std::mutex> lock(scene_mutex);
+    if (substeps == 0 || tick_rate <= 0.0f)
         return;
 
-    const float dt = 1.0f / tickRate * timeScale / substeps;
+    const float dt = 1.0f / tick_rate * time_scale / substeps;
 
     for (size_t sub = 0; sub < substeps; ++sub)
     {
@@ -123,15 +121,15 @@ void World::step()
         solve_angle_constraints(scene.particle_storage, scene.angle_constraint_storage, dt);
         solve_volume_constraints(scene.particle_storage, scene.volume_constraint_storage, dt);
 
-        generate_collider_points_aabbs(polygonColliders_aabbs, scene.particle_storage, scene.polygon_collider_storage);
-        generate_collider_points_aabbs(pointsColliders_aabbs, scene.particle_storage, scene.points_collider_storage);
+        generate_collider_points_aabbs(polygon_colliders_aabbs, scene.particle_storage, scene.polygon_collider_storage);
+        generate_collider_points_aabbs(points_colliders_aabbs, scene.particle_storage, scene.points_collider_storage);
 
         const size_t polygonCount = scene.polygon_collider_storage.size();
         const size_t pointsCount = scene.points_collider_storage.size();
-        spatialHashAABB.clear();
+        spatial_hash_aabb.clear();
         for (size_t i = 0; i < polygonCount; ++i)
         {
-            spatialHashAABB.add_aabb(polygonColliders_aabbs[i], i);
+            spatial_hash_aabb.add_aabb(polygon_colliders_aabbs[i], i);
         }
 
         std::vector<PolygonCache> caches(polygonCount);
@@ -165,19 +163,19 @@ void World::step()
                                                        ? scene.polygon_collider_storage.at(i)
                                                        : scene.points_collider_storage.at(i - polygonCount);
             const AABB &sourceBox = sourceIsPolygon
-                                        ? polygonColliders_aabbs[i]
-                                        : pointsColliders_aabbs[i - polygonCount];
+                                        ? polygon_colliders_aabbs[i]
+                                        : points_colliders_aabbs[i - polygonCount];
 
             for (size_t target = 0; target < polygonCount; ++target)
             {
                 if (sourceIsPolygon && i == target)
                     continue;
-                if (!sourceBox.collide(polygonColliders_aabbs[target]))
+                if (!sourceBox.collide(polygon_colliders_aabbs[target]))
                     continue;
 
                 const PointsCollider &points = *sourceCollider;
                 const PointsCollider &polygon = *scene.polygon_collider_storage.at(target);
-                const AABB &intersection = sourceBox.get_intersection(polygonColliders_aabbs[target]);
+                const AABB &intersection = sourceBox.get_intersection(polygon_colliders_aabbs[target]);
 
                 PointsPolygonCollision collision;
                 collision.points = points.indices;
@@ -204,31 +202,31 @@ void World::step()
 
 void World::init()
 {
-    std::lock_guard<std::mutex> lock(sceneMutex);
+    std::lock_guard<std::mutex> lock(scene_mutex);
     scene.clear();
-    polygonColliders_aabbs.clear();
-    pointsColliders_aabbs.clear();
+    polygon_colliders_aabbs.clear();
+    points_colliders_aabbs.clear();
     pecc.clear();
-    spatialHashAABB.clear();
+    spatial_hash_aabb.clear();
 }
 
-void World::set_tickRate(float rate)
+void World::set_tick_rate(float rate)
 {
     if (rate <= 0.0f)
         return;
-    tickRate = rate;
-    deltaTick = std::chrono::duration<double>(timeScale / rate);
+    tick_rate = rate;
+    delta_tick = std::chrono::duration<double>(time_scale / rate);
 }
 
 void World::spawn_from_json(const std::string &name, const glm::vec2 &position)
 {
-    std::lock_guard<std::mutex> lock(sceneMutex);
+    std::lock_guard<std::mutex> lock(scene_mutex);
     scene.spawn_entity(name, position);
 }
 
 void World::spawn_polygon(glm::vec2 pos, float radius, size_t segments, float mass, float compliance)
 {
-    std::lock_guard<std::mutex> lock(sceneMutex);
+    std::lock_guard<std::mutex> lock(scene_mutex);
     if (segments < 3)
         segments = 3;
     std::vector<ParticleId> ids;
@@ -247,16 +245,16 @@ void World::spawn_polygon(glm::vec2 pos, float radius, size_t segments, float ma
 
 void World::enqueue_command(Command command)
 {
-    std::lock_guard<std::mutex> lock(commandQueueMutex);
-    commandQueue.push(std::move(command));
+    std::lock_guard<std::mutex> lock(command_queue_mutex);
+    command_queue.push(std::move(command));
 }
 
 void World::execute_enqueued_commands()
 {
     std::queue<Command> local;
     {
-        std::lock_guard<std::mutex> lock(commandQueueMutex);
-        std::swap(local, commandQueue);
+        std::lock_guard<std::mutex> lock(command_queue_mutex);
+        std::swap(local, command_queue);
     }
     while (!local.empty())
     {
@@ -268,7 +266,7 @@ void World::execute_enqueued_commands()
                        if constexpr (std::is_same_v<T, init_command>)
                            init();
                        else if constexpr (std::is_same_v<T, set_tickRate_command>)
-                           set_tickRate(arg.tickRate);
+                           set_tick_rate(arg.tickRate);
                        else if constexpr (std::is_same_v<T, spawn_from_json_command>)
                            spawn_from_json(arg.name, arg.position);
                        else if constexpr (std::is_same_v<T, spawn_polygon_command>)
@@ -283,60 +281,5 @@ void World::execute_enqueued_commands()
                    },
                    command);
     }
-}
-
-cluster::Cluster World::make_draw_snapshot() const
-{
-    auto handle_key = [](ParticleId id) -> uint64_t
-    {
-        return (uint64_t(id.generation) << 32) | id.index;
-    };
-
-    cluster::Cluster result;
-    std::unordered_map<uint64_t, size_t> particleIndices;
-    result.particles.reserve(scene.particle_storage.size());
-    for (size_t i = 0; i < scene.particle_storage.size(); ++i)
-    {
-        auto id = scene.particle_storage.handle_at(i);
-        const auto *p = scene.particle_storage.at(i);
-        if (!id || !p) continue;
-        particleIndices.emplace(handle_key(*id), result.particles.size());
-        result.particles.push_back({p->pos, p->prev, p->vel, p->w});
-    }
-    auto indexOf = [&](ParticleId id) -> size_t
-    {
-        auto it = particleIndices.find(handle_key(id));
-        return it == particleIndices.end() ? SIZE_MAX : it->second;
-    };
-    for (size_t i = 0; i < scene.distance_constraint_storage.size(); ++i)
-    {
-        const auto &c = *scene.distance_constraint_storage.at(i);
-        result.distance_constraints.push_back({indexOf(c.id1), indexOf(c.id2), c.min_dist, c.max_dist, c.compressionDamping, c.extensionDamping, c.compliance, c.lambda});
-    }
-    for (size_t i = 0; i < scene.polygon_collider_storage.size(); ++i)
-    {
-        cluster::PointsCollider c{};
-        const auto &src = *scene.polygon_collider_storage.at(i);
-        for (auto id : src.indices) c.indices.push_back(indexOf(id));
-        c.static_friction = src.static_friction;
-        c.kinetic_friction = src.kinetic_friction;
-        c.compliance = src.compliance;
-        c.layer = src.layer;
-        c.mask = src.mask;
-        result.polygonColliders.push_back(std::move(c));
-    }
-    for (size_t i = 0; i < scene.points_collider_storage.size(); ++i)
-    {
-        cluster::PointsCollider c{};
-        const auto &src = *scene.points_collider_storage.at(i);
-        for (auto id : src.indices) c.indices.push_back(indexOf(id));
-        c.static_friction = src.static_friction;
-        c.kinetic_friction = src.kinetic_friction;
-        c.compliance = src.compliance;
-        c.layer = src.layer;
-        c.mask = src.mask;
-        result.pointsColliders.push_back(std::move(c));
-    }
-    return result;
 }
 } // namespace xpbd

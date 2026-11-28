@@ -1,7 +1,6 @@
 #pragma once
 #include "scene.hpp"
 #include "commands.hpp"
-#include "cluster.hpp"
 #include "../solver/spatial_hashing.hpp"
 
 #include <atomic>
@@ -20,23 +19,23 @@ public:
     size_t substeps = 10;
     size_t iterations = 1;
     glm::vec2 gravity = {0.0f, -9.8f};
-    float timeScale = 1.0f;
-    float tickRate = 60.0f;
-    std::chrono::duration<double> deltaTick;
+    float time_scale = 1.0f;
+    float tick_rate = 60.0f;
+    std::chrono::duration<double> delta_tick;
 
     Scene scene;
-    std::mutex sceneMutex;
+    std::mutex scene_mutex;
 
-    std::vector<AABB> polygonColliders_aabbs;
-    std::vector<AABB> pointsColliders_aabbs;
-    SpatialHashAABB spatialHashAABB;
+    std::vector<AABB> polygon_colliders_aabbs;
+    std::vector<AABB> points_colliders_aabbs;
+    SpatialHashAABB spatial_hash_aabb;
     std::vector<PointEdgeCollisionConstraints> pecc;
     std::vector<size_t> overlapping_aabb_ids;
 
-    cluster::Cluster clusterDraw;
-    std::mutex clusterDrawMutex;
-    std::atomic_bool newFrame{false};
-    std::chrono::duration<double> lastStepTime{};
+    Scene draw_scene;
+    std::mutex draw_scene_mutex;
+    std::atomic_bool new_frame{false};
+    std::chrono::duration<double> last_step_time{};
 
     enum class UpdateState
     {
@@ -45,14 +44,14 @@ public:
         StepOnce,
         Stopped
     };
-    std::thread updateThread;
-    std::mutex updateMutex;
-    std::condition_variable updateCv;
-    UpdateState updateState = UpdateState::Running;
-    std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<double>> nextUpdateTimePoint{};
+    std::thread update_thread;
+    std::mutex update_mutex;
+    std::condition_variable update_cv;
+    UpdateState update_state = UpdateState::Running;
+    std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<double>> next_update_time_point{};
 
-    std::queue<Command> commandQueue;
-    std::mutex commandQueueMutex;
+    std::queue<Command> command_queue;
+    std::mutex command_queue_mutex;
 
     World();
     ~World();
@@ -70,9 +69,9 @@ public:
     void init();
 
 private:
-    void set_tickRate(float rate);
+    void set_tick_rate(float rate);
     void spawn_from_json(const std::string &name, const glm::vec2 &position);
     void spawn_polygon(glm::vec2 pos, float radius, size_t segments, float mass, float compliance);
-    cluster::Cluster make_draw_snapshot() const;
+    Scene make_draw_snapshot() const;
 };
 } // namespace xpbd

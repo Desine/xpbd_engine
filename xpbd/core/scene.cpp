@@ -4,7 +4,6 @@
 #include "storage/component_storage.hpp"
 #include "../utils.hpp"
 #include "../solver/volume_constraints.hpp"
-#include "cluster.hpp"
 
 #include "glm/glm.hpp"
 #include "storage/handles.hpp"
@@ -491,11 +490,6 @@ void Scene::print_branch(EntityId id, size_t depth)
     for (size_t i = 0; i < depth; i++)
         std::print(" - ");
     std::print("{}\n", *entity_storage.get_name(id));
-
-    std::print("   ");
-    for (size_t i = 0; i < depth; i++)
-        std::print(" - ");
-    std::print("distance_constraints.size(): {}\n", entity->distance_constraint_ids.size());
 
     for (EntityId child_id : entity->children_ids)
     {

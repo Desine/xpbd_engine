@@ -12,14 +12,13 @@ namespace renderer
     extern sf::RenderWindow window;
     extern sf::View view;
 
-    extern sf::Color color;
-
     void set_color(sf::Color color);
-    void draw_line(const glm::vec2 &from, const glm::vec2 &to);
-    void draw_segmented_line(const std::vector<glm::vec2> &points);
-    void draw_segmented_loop(const std::vector<glm::vec2> &points);
-    void draw_circle(const glm::vec2 &pos, float radius);
-    void draw_axis_aligned_bounding_box(float left, float right, float bottom, float top);
+    void add_line(const glm::vec2 &from, const glm::vec2 &to);
+    void add_segmented_line(const std::vector<glm::vec2> &points);
+    void add_segmented_loop(const std::vector<glm::vec2> &points);
+    void add_circle(const glm::vec2 &pos, float radius);
+    void add_axis_aligned_bounding_box(float left, float right, float bottom, float top);
+    void draw();
 
     void setup_window();
     void setup_view();

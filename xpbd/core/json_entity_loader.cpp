@@ -346,10 +346,6 @@ EntityId Scene::spawn_entity(
                 std::string entity_file_name = en.value("file_name", "");
                 glm::vec2 offset = get_vec2(en, "offset");
 
-                std::println(
-                    "entity_file_name: {}, offset: {}, entity_name: {}",
-                    entity_file_name, offset[0], entity_name);
-
                 EntityId childId = spawn_entity(
                     entity_file_name,
                     offset + position,

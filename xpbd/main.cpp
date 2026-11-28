@@ -1,4 +1,8 @@
+#include "core/colliders.hpp"
+#include "core/constraints.hpp"
+#include "core/particle.hpp"
 #include "core/scene.hpp"
+#include "core/storage/component_storage.hpp"
 #include "xpbd.hpp"
 #include "renderer.hpp"
 #include "core/storage/handles.hpp"
@@ -8,42 +12,79 @@
 #include <SFML/Graphics.hpp>
 
 #include "glm/glm.hpp"
+#include <cstddef>
 #include <print>
 #include <vector>
 #include "tracy/Tracy.hpp"
 
-void draw_worldDraw(xpbd::cluster::Cluster clusterDraw, glm::vec2 offset = {0.0f, 0.0f})
+void add_scene_to_draw(xpbd::Scene draw_scene, size_t times = 1)
 {
-    float circleSize = 0.03f;
+    if (times < 1) times = 1;
+    const float angleStep = 2.0f * float(M_PI) / times;
+    const float thickness = 0.005f;
+    const float circleSize = 0.03f;
+
     renderer::set_color(sf::Color::Red);
-    for (auto p : clusterDraw.particles)
-        renderer::draw_circle(p.pos, circleSize);
 
-    for (size_t i = 0; i < clusterDraw.distance_constraints.size(); ++i)
-        renderer::draw_line(clusterDraw.particles[clusterDraw.distance_constraints[i].i1].pos + offset, clusterDraw.particles[clusterDraw.distance_constraints[i].i2].pos + offset);
+    for (size_t i = 0; i < draw_scene.particle_storage.size(); i++)
+        if (xpbd::Particle *p = draw_scene.particle_storage.at(i))
+            for (size_t t = 0; t < times; ++t)
+            {
+                const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
+                renderer::add_circle(p->pos + offset, circleSize);
+            }
 
-    renderer::set_color(sf::Color::Green);
-    for (auto &pc : clusterDraw.polygonColliders)
+    for (size_t i = 0; i < draw_scene.distance_constraint_storage.size(); i++)
     {
-        std::vector<glm::vec2> points;
-        points.reserve(pc.indices.size());
+        xpbd::DistanceConstraint *dc = draw_scene.distance_constraint_storage.at(i);
+        if (!dc) continue;
 
-        for (auto id : pc.indices)
-            points.emplace_back(clusterDraw.particles[id].pos + offset);
-
-        renderer::draw_segmented_loop(points);
+        xpbd::Particle *p1 = draw_scene.particle_storage.get(dc->id1);
+        xpbd::Particle *p2 = draw_scene.particle_storage.get(dc->id2);
+        if (p1 && p1)
+            for (size_t t = 0; t < times; ++t)
+            {
+                const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
+                renderer::add_line(p1->pos + offset, p2->pos + offset);
+            }
     }
 
     renderer::set_color(sf::Color::Green);
-    for (auto &pc : clusterDraw.pointsColliders)
-        for (auto id : pc.indices)
-            renderer::draw_circle(clusterDraw.particles[id].pos, circleSize);
-}
 
-void draw_collisions(std::vector<xpbd::PointsPolygonCollision> collisions)
-{
-    for (auto c : collisions)
-        renderer::draw_axis_aligned_bounding_box(c.box.l, c.box.r, c.box.b, c.box.t);
+    for (size_t i = 0; i < draw_scene.polygon_collider_storage.size(); i++)
+    {
+        xpbd::PointsCollider *pc = draw_scene.polygon_collider_storage.at(i);
+        if (!pc) continue;
+ 
+        std::vector<glm::vec2> points;
+        points.reserve(pc->indices.size());
+
+        for (size_t t = 0; t < times; ++t)
+        {
+            const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
+
+            for (auto id : pc->indices)
+                if (xpbd::Particle *p = draw_scene.particle_storage.get(id))
+                    points.emplace_back(p->pos + offset);
+
+            renderer::add_segmented_loop(points);
+            points.clear();
+        }
+    }
+
+    for (size_t i = 0; i < draw_scene.points_collider_storage.size(); i++)
+    {
+        xpbd::PointsCollider *pc = draw_scene.points_collider_storage.at(i);
+        if (!pc) continue;
+
+        for (auto id : pc->indices)
+            if (xpbd::Particle *p = draw_scene.particle_storage.get(id))
+                for (size_t t = 0; t < times; ++t)
+                {
+                    const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
+                    renderer::add_circle(p->pos + offset, circleSize);
+                }
+    }
 }
 
 void ShowFpsGraph(float newFps)
@@ -93,16 +134,11 @@ int main()
     xpbd::World world;
     world.enqueue_command(xpbd::init_command());
     world.enqueue_command(xpbd::spawn_from_json_command("ground", {0, -10}));
-    bool paused = world.updateState == xpbd::World::UpdateState::Paused;
-    int drawThickness = 1;
+    bool paused = world.update_state == xpbd::World::UpdateState::Paused;
+    
+    int draw_thickness = 10;
     int target_rpm = 0;
-
-    glm::vec2 spawn_pos(0.0f, -5.0f);
-    // spawn_many(world, spawn_pos, 5, 2, 3, 2, "car");
-    spawn_pos = {0.0f, 0.0f};
-    // spawn_many(world, spawn_pos, 5, 10, 3, 2, "balloon");
-
-    xpbd::cluster::Cluster clusterDraw;
+    xpbd::Scene draw_scene;
 
     renderer::setup_window();
     renderer::setup_view();
@@ -210,14 +246,11 @@ int main()
                 // pause / resume
                 if (keyReleased->code == sf::Keyboard::Key::Space)
                 {
-                    if (world.updateState == xpbd::World::UpdateState::Paused || world.updateState == xpbd::World::UpdateState::StepOnce)
+                    if (world.update_state == xpbd::World::UpdateState::Paused || world.update_state == xpbd::World::UpdateState::StepOnce)
                         world.resume_update();
                     else
-                    {
                         world.pause_update();
-                        world.scene.print_entity_tree();
-                    }
-                    paused = world.updateState == xpbd::World::UpdateState::Paused;
+                    paused = world.update_state == xpbd::World::UpdateState::Paused;
                 }
                 // remove_particle
                 if (keyReleased->code == sf::Keyboard::Key::T)
@@ -233,18 +266,18 @@ int main()
                     std::optional<xpbd::EntityId> id = world.scene.entity_storage.handle_at(1);
 
                     if (id)
-                    {
-                        std::println("removing name: {}", *world.scene.entity_storage.get_name(*id));
                         world.enqueue_command(xpbd::remove_entity_command{*id, xpbd::EntityRemoveMode::Detach});
-                    }
                 }
+                // print_entity_tree
+                if (keyReleased->code == sf::Keyboard::Key::Tab)
+                    world.scene.print_entity_tree();
             }
         }
 
         ImGui::NewFrame();
         ImGui::Begin("Main");
 
-        float dt = world.lastStepTime.count();
+        float dt = world.last_step_time.count();
         float fps = (dt > 0.0f) ? (1.0f / dt) : 0.0f;
         ShowFpsGraph(fps);
 
@@ -264,7 +297,7 @@ int main()
             world.step_once_update();
         // ImGui::SliderFloat("gravity.x", &world.gravity.x, -20, 20);
         // ImGui::SliderFloat("gravity.y", &world.gravity.y, -20, 20);
-        ImGui::SliderInt("Draw thickness", &drawThickness, 1, 10);
+        ImGui::SliderInt("Draw thickness", &draw_thickness, 1, 10);
         if (ImGui::SliderInt("target_rpm", &target_rpm, -1, 1))
         {
             for (size_t i = 0; i < world.scene.angular_motor_storage.size(); ++i)
@@ -283,22 +316,14 @@ int main()
         if (draw)
         {
             ZoneScoped;
-            if (world.newFrame.exchange(false))
+            if (world.new_frame.exchange(false))
             {
-                std::lock_guard<std::mutex> lk(world.clusterDrawMutex);
-                std::swap(clusterDraw, world.clusterDraw);
+                std::lock_guard<std::mutex> lk(world.draw_scene_mutex);
+                std::swap(draw_scene, world.draw_scene);
             }
-            float angleStep = 2.0f * float(M_PI) / drawThickness;
-            for (size_t i = 0; i < size_t(drawThickness); ++i)
-            {
-                float angle = i * angleStep;
-                glm::vec2 dir = glm::vec2(cosf(angle), sinf(angle));
-
-                draw_worldDraw(clusterDraw, dir * 0.005f);
-            }
+            add_scene_to_draw(draw_scene, draw_thickness);
+            renderer::draw();
         }
-        // renderer::set_color(sf::Color::White);
-        // draw_collisions(world.collisions);
 
         ImGui::SFML::Render(renderer::window);
         renderer::window.display();
