@@ -1,5 +1,12 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+load("@pybind11_bazel//:build_defs.bzl", "pybind_extension")
+load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_python//python:pip.bzl", "compile_pip_requirements")
+load("@pip//:requirements.bzl", "requirement")
 
+
+
+CPP_OPTS = ["-std=c++26","-fopenmp"]
 
 cc_library(
     name = "sfml",
@@ -13,28 +20,64 @@ cc_library(
     visibility = ["//visibility:public"],
 )
 
+cc_library(
+    name = "storage",
+    hdrs = glob([
+        "xpbd/core/storage/*.hpp",
+        "xpbd/core/storage/*.cpp",
+    ], allow_empty = True),
+    visibility = ["//visibility:public"],
+)
+cc_library(
+    name = "xpbd",
+    hdrs = glob(
+        [
+            "xpbd/**/*.hpp",
+        ], 
+        exclude = ["xpbd/tests/**"],
+        allow_empty = True
+    ),
+    srcs = glob(
+        [
+            "xpbd/**/*.cpp",
+        ], 
+        exclude = ["xpbd/tests/**"],
+        allow_empty = True
+    ),
+    deps = [
+        "@glm_src//:glm",
+        "@nlohmann_json//:json",
+        "@tracy_src//:tracy",
+    ],
+    copts = CPP_OPTS,
+    linkopts = [
+        "-fopenmp",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+
+
 cc_binary(
     name = "exe",
     srcs = glob(
         include = [
-            "xpbd/**/*.cpp",
-            "xpbd/**/*.hpp",
+            "src/**/*.cpp",
+            "src/**/*.hpp",
         ],
         exclude = [
             "xpbd/tests/*",
         ], allow_empty = True),
     deps = [
         ":sfml",
+        ":xpbd",
         "@glm_src//:glm",
         "@imgui_src//:imgui",
         "@imgui_sfml_src//:imgui_sfml",
         "@tracy_src//:tracy",
         "@nlohmann_json//:json",
     ],
-    copts = [
-        "-std=c++26",
-        "-fopenmp",
-    ],
+    copts = CPP_OPTS,
     linkopts = [
         "-fopenmp",
         "-lX11",
@@ -49,28 +92,54 @@ cc_binary(
         "-lpthread",
         "-ldl",
     ],
-)
-
-
-
-cc_library(
-    name = "storage",
-    hdrs = glob([
-        "xpbd/core/storage/*.hpp",
-        "xpbd/core/storage/*.cpp",
-    ], allow_empty = True),
-    visibility = ["//visibility:public"],
+    data = glob(["body/**"]),
 )
 
 cc_test(
     name = "storage_test",
-    srcs = [
-        "xpbd/tests/storage_test.cpp",
-    ],
+    srcs = ["xpbd/tests/storage_test.cpp",],
+    deps = [":storage"],
+    copts = ["-std=c++26"],
+)
+
+pybind_extension(
+    name = "xpbd_env",
+    srcs = glob([
+        "rl/**/*.cpp",
+        "rl/**/*.hpp",
+    ]),
+    deps = [":xpbd"],
+    copts = ["-std=c++26"],
+)
+
+py_binary(
+    name = "test_env",
+    srcs = ["rl/test_env.py"],
+    deps = [":xpbd_env"],
+    imports = ["."],
+)
+
+
+compile_pip_requirements(
+    name = "requirements",
+    src = "rl/requirements.txt",
+    requirements_txt = "rl/requirements_lock.txt",
+)
+
+
+py_binary(
+    name = "training",
+    srcs = glob(["rl/**/*.py"]),
+    main = "rl/train.py",
+    data = ["//:xpbd_env"],
+    imports = [".", "rl"],
+    legacy_create_init = 0, # уберет заодно предупреждение про __init__.py
     deps = [
-        ":storage",
-    ],
-    copts = [
-        "-std=c++26",
+        requirement("gymnasium"),
+        requirement("numpy"),
+        requirement("stable-baselines3"),
+        requirement("tensorboard"),
     ],
 )
+
+

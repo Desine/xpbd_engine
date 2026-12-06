@@ -6,3 +6,9 @@ compile_commands.json
 .vscode/
 .cache/
 .clang-format
+
+.venv
+rl/__pycache__
+rl/logs
+rl/models
+rl/*.so

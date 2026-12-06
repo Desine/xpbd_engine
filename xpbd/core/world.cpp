@@ -112,7 +112,7 @@ void World::step()
 
     for (size_t sub = 0; sub < substeps; ++sub)
     {
-        iterate(scene.particle_storage, dt, gravity);
+        iterate(scene.particle_storage, dt, gravity, drag);
         reset_distance_constraints_lambdas(scene.distance_constraint_storage);
         reset_angle_constraints_lambdas(scene.angle_constraint_storage);
         reset_volume_constraints_lambdas(scene.volume_constraint_storage);
@@ -204,10 +204,6 @@ void World::init()
 {
     std::lock_guard<std::mutex> lock(scene_mutex);
     scene.clear();
-    polygon_colliders_aabbs.clear();
-    points_colliders_aabbs.clear();
-    pecc.clear();
-    spatial_hash_aabb.clear();
 }
 
 void World::set_tick_rate(float rate)

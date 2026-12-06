@@ -4,12 +4,15 @@
 #include <filesystem>
 #include <fstream>
 #include <print>
+#include <utility>
+#include <vector>
 
 namespace xpbd
 {
-
 using json = nlohmann::json;
 using JsonVariables = std::map<std::string, std::string>;
+
+std::unordered_map<std::string, nlohmann::json> cached_parsed_json;
 
 void read_variables(
     const std::filesystem::path &folder,
@@ -332,7 +335,13 @@ EntityId Scene::spawn_entity(
 
     try
     {
-        nlohmann::json j = parse_entity_json(folder, file_name, extension);
+        auto it = cached_parsed_json.find(file_name);
+        if (it == cached_parsed_json.end())
+        {
+            auto parsed = parse_entity_json(folder, file_name, extension);
+            it = cached_parsed_json.emplace(file_name, std::move(parsed)).first;
+        }
+        const nlohmann::json &j = it->second;
 
         if (name.empty())
             name = j.value("name", file_name);

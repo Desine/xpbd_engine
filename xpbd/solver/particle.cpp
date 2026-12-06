@@ -4,31 +4,42 @@
 
 namespace xpbd
 {
-    void iterate(
-        ParticleStorage& p,
-        float dt,
-        const glm::vec2& gravity
-    )
+void iterate(ParticleStorage &p, float dt, const glm::vec2 &gravity, float drag)
+{
+    const glm::vec2 gravityStep = gravity * dt;
+    const float dragDt = drag * dt;
+    const bool hasDrag = (dragDt > 0.0f);
+
+    const size_t count = p.size();
+    for (size_t i = 0; i < count; ++i)
     {
-        for (size_t i = 0; i < p.size(); ++i)
+        Particle *particle = p.at(i);
+
+        if (particle->w == 0.0f)
+            continue;
+
+        particle->vel += gravityStep;
+
+        if (hasDrag)
         {
-            Particle* particle = p.at(i);
-
-            if (particle->w == 0.0f)
-                continue;
-
-            particle->vel += gravity * dt;
-            particle->prev = particle->pos;
-            particle->pos += particle->vel * dt;
+            float speedSq = glm::dot(particle->vel, particle->vel);
+            float k = dragDt * particle->w;   
+            float invDamping = 1.0f / std::sqrt(1.0f + k * k * speedSq);
+            particle->vel *= invDamping;
         }
+
+        particle->prev = particle->pos;
+        particle->pos += particle->vel * dt;
     }
 
-    void update_velocities(ParticleStorage& p, float dt)
+}
+
+void update_velocities(ParticleStorage &p, float dt)
+{
+    for (size_t i = 0; i < p.size(); ++i)
     {
-        for (size_t i = 0; i < p.size(); ++i)
-        {
-            Particle* particle = p.at(i);
-            particle->vel = (particle->pos - particle->prev) / dt;
-        }
+        Particle *particle = p.at(i);
+        particle->vel = (particle->pos - particle->prev) / dt;
     }
 }
+} // namespace xpbd

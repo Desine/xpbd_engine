@@ -1,11 +1,5 @@
-#include "core/colliders.hpp"
-#include "core/constraints.hpp"
-#include "core/particle.hpp"
-#include "core/scene.hpp"
-#include "core/storage/component_storage.hpp"
-#include "xpbd.hpp"
+#include "xpbd/xpbd.hpp"
 #include "renderer.hpp"
-#include "core/storage/handles.hpp"
 
 #include "imgui.h"
 #include "imgui-SFML.h"
@@ -144,6 +138,7 @@ int main()
     renderer::setup_view();
     renderer::setup_imgui();
     renderer::zoom(0.01f);
+    renderer::window.setFramerateLimit(120);
 
     sf::Vector2i mouseDrag;
     sf::Clock clock;
@@ -295,8 +290,6 @@ int main()
         }
         if (ImGui::Button("Step once"))
             world.step_once_update();
-        // ImGui::SliderFloat("gravity.x", &world.gravity.x, -20, 20);
-        // ImGui::SliderFloat("gravity.y", &world.gravity.y, -20, 20);
         ImGui::SliderInt("Draw thickness", &draw_thickness, 1, 10);
         if (ImGui::SliderInt("target_rpm", &target_rpm, -1, 1))
         {
