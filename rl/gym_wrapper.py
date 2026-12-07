@@ -7,25 +7,30 @@ from gymnasium import spaces
 import numpy as np
 import xpbd_env
 
-OBSERVATION_DIM = 18
 
 class XpbdWalkerGym(gym.Env):
     def __init__(self):
         super().__init__()
         self.env = xpbd_env.WalkerEnv()
 
-        # 4 сервопривода: сеть выдает значения от -1 до 1
-        self.action_space = spaces.Box(
-            low=-1.0, high=1.0, shape=(4,), dtype=np.float32
+        ACT_DIM = self.env.get_action_dimension()
+        self.action_space = gym.spaces.Box(
+            low=-1.0, high=1.0, shape=(ACT_DIM,), dtype=np.float32
         )
 
+        OBS_DIM = self.env.get_observation_dimension()
         self.observation_space = spaces.Box(
-            low=-np.inf, high=np.inf, shape=(OBSERVATION_DIM,), dtype=np.float32
+            low=-np.inf, high=np.inf, shape=(OBS_DIM,), dtype=np.float32
         )
+        
+    
+    def set_target_velocity_y(self, vy: float):
+        vy_clamped = float(np.clip(vy, -1.5, 2.5))
+        self.env.set_target_velocity(vy_clamped)
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
-        obs, _, _, _ = self.env.reset()
+        obs, reward, fell, timeout = self.env.reset()
         return np.array(obs, dtype=np.float32), {}
 
     def step(self, action):

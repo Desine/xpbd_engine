@@ -2,8 +2,7 @@ load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("@pybind11_bazel//:build_defs.bzl", "pybind_extension")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_python//python:pip.bzl", "compile_pip_requirements")
-load("@pip//:requirements.bzl", "requirement")
-
+load("@pip//:requirements.bzl", "requirement", "all_requirements")
 
 
 CPP_OPTS = ["-std=c++26","-fopenmp"]
@@ -133,13 +132,18 @@ py_binary(
     main = "rl/train.py",
     data = ["//:xpbd_env"],
     imports = [".", "rl"],
-    legacy_create_init = 0, # уберет заодно предупреждение про __init__.py
-    deps = [
-        requirement("gymnasium"),
-        requirement("numpy"),
-        requirement("stable-baselines3"),
-        requirement("tensorboard"),
-    ],
+    legacy_create_init = 0,
+    deps = all_requirements,
+)
+
+py_binary(
+    name = "watch",
+    srcs = glob(["rl/**/*.py"]),
+    main = "rl/watch.py",
+    data = ["//:xpbd_env",] + glob(["body/*.entity",]),
+    imports = [".", "rl"],
+    legacy_create_init = 0,
+    deps = all_requirements,
 )
 
 
