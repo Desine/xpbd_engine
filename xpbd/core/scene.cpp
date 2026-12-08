@@ -481,6 +481,41 @@ void Scene::clear()
     angular_servo_storage.clear();
 }
 
+glm::vec2 Scene::get_pos(xpbd::ParticleId id) const
+{
+    auto *p = particle_storage.get(id);
+    return p ? p->pos : glm::vec2(0.0f, 0.0f);
+}
+float Scene::get_angle(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::ParticleId p3, xpbd::ParticleId p4) const
+{
+    glm::vec2 pos[4];
+    pos[0] = get_pos(p1);
+    pos[1] = get_pos(p2);
+    pos[2] = get_pos(p3);
+    pos[3] = get_pos(p4);
+
+    return Utils::relative_angle_rad(pos[1] - pos[0], pos[3] - pos[2]);
+}
+float Scene::get_angle(xpbd::ParticleId p1, xpbd::ParticleId p2) const
+{
+    glm::vec2 pos[4];
+    pos[0] = get_pos(p1);
+    pos[1] = get_pos(p2);
+
+    return Utils::relative_angle_rad(pos[1] - pos[0], glm::vec2(0.0f, 1.0f));
+}
+
+float Scene::get_angular_servo_angle(xpbd::AngularServoId id) const
+{
+    const auto *s = angular_servo_storage.get(id);
+    return get_angle(s->id1, s->id2, s->id3, s->id4);
+}
+float Scene::get_angle_constraint_angle(xpbd::AngleConstraintId id) const
+{
+    const auto *c = angle_constraint_storage.get(id);
+    return get_angle(c->id1, c->id2, c->id3, c->id4);
+}
+
 void Scene::print_branch(EntityId id, size_t depth)
 {
     auto *entity = entity_storage.get(id);

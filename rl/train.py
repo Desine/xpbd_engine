@@ -1,7 +1,9 @@
 import os
+import shutil
 import sys
 import glob
 from pathlib import Path
+import torch
 
 RL_DIR = Path(__file__).resolve().parent
 RUNFILES_ROOT = RL_DIR.parent
@@ -22,6 +24,13 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 
 
+if "--new" in sys.argv:
+  sys.argv.remove("--new")
+  for folder in ("rl/models", "rl/logs"):
+    shutil.rmtree(folder, ignore_errors=True)
+
+    
+
 class SaveVecNormalizeCallback(BaseCallback):
     def __init__(self, save_freq: int, save_path: str, verbose: int = 0):
         super().__init__(verbose)
@@ -38,38 +47,14 @@ class SaveVecNormalizeCallback(BaseCallback):
         return True
 
 
-
-def main():
-    models_dir = Path("rl/models")
-    models_dir.mkdir(parents=True, exist_ok=True)
-
-    env = make_vec_env(
-        XpbdWalkerGym,
-        n_envs=4,
-        vec_env_cls=SubprocVecEnv,
-    )
-    env = VecNormalize(env, norm_obs=True, norm_reward=True)
-
-    checkpoint_callback = CheckpointCallback(
-        save_freq=10_000,
-        save_path=str(models_dir),
-        name_prefix="xpbd_ppo",
-        save_vecnormalize=True,
-    )
-
-    model = PPO("MlpPolicy", env, verbose=1)
-    model.learn(total_timesteps=100_000, callback=checkpoint_callback)
-
-    model.save(models_dir / "final_model")
-    env.save(str(models_dir / "vec_normalize.pkl"))
-    env.close()
-
-
 if __name__ == "__main__":
+    if "--new" not in sys.argv:
+        print("Use: \"bazel run //:training -- --new\" to auto remove rl/models & rl/logs")
+    
     os.makedirs("rl/models", exist_ok=True)
     os.makedirs("rl/logs", exist_ok=True)
 
-    N_ENVS = 20
+    N_ENVS = 12
     STATS_PATH = "rl/models/vec_normalize.pkl"
     SAVE_FREQ = max(100_000 // N_ENVS, 1)
 
@@ -98,26 +83,34 @@ if __name__ == "__main__":
             norm_reward=True,
             clip_obs=10.0,
             clip_reward=10.0,
+            gamma=0.99,
         )
+
+        def linear_schedule(initial_value: float):
+            def func(progress_remaining: float) -> float:
+                return progress_remaining * initial_value
+            return func
+        
         model = PPO(
             "MlpPolicy",
             vec_env,
             verbose=1,
             device="cpu",
             tensorboard_log="rl/logs/",
-            n_steps=2048,
-            batch_size=512,
+            n_steps=1024,
+            batch_size=1024,
             n_epochs=10,
-            learning_rate=1.5e-4,
+            learning_rate=linear_schedule(3e-4),
             gamma=0.99,
             gae_lambda=0.95,
             clip_range=0.2,
-            ent_coef=0.005,
+            ent_coef=0.01,
             policy_kwargs=dict(
                 log_std_init=-0.5,
                 net_arch=dict(pi=[256, 256], vf=[256, 256]),
             ),
         )
+
         reset_timesteps = True
 
     callbacks = [

@@ -114,8 +114,9 @@ pybind_extension(
 py_binary(
     name = "test_env",
     srcs = ["rl/test_env.py"],
-    deps = [":xpbd_env"],
-    imports = ["."],
+    data = [":xpbd_env"],
+    imports = [".", "rl"],
+    deps = all_requirements,
 )
 
 

@@ -76,8 +76,8 @@ if __name__ == "__main__":
     target_fps = 20
     cam_x = 0.0
 
-    target_vel_y = 0.0
-    base_env.set_target_velocity_y(target_vel_y)
+    target_speed = 0.0
+    target_height = 0.0
 
     while running:
         for event in pygame.event.get():
@@ -86,7 +86,8 @@ if __name__ == "__main__":
             elif event.type == pygame.KEYDOWN:
                 if event.scancode == pygame.KSCAN_R:
                     obs = vec_env.reset()
-                    base_env.set_target_velocity_y(target_vel_y) # восстанавливаем скорость после reset
+                    base_env.set_target_speed(target_speed)
+                    base_env.set_target_height(target_height)
                     if not follow_cam:
                         cam_x = 0.0
                 elif event.key == pygame.K_SPACE:
@@ -99,11 +100,18 @@ if __name__ == "__main__":
                     target_fps = max(1, target_fps - 5)
                 
                 elif event.key in (pygame.K_a, pygame.K_LEFT):
-                    target_vel_y = round(max(-1.5, target_vel_y - 0.5), 2)
-                    base_env.set_target_velocity_y(target_vel_y)
+                    target_speed = round(max(-1.0, target_speed - 1.0), 2)
+                    base_env.set_target_speed(target_speed)
                 elif event.key in (pygame.K_d, pygame.K_RIGHT):
-                    target_vel_y = round(min(2.5, target_vel_y + 0.5), 2)
-                    base_env.set_target_velocity_y(target_vel_y)
+                    target_speed = round(min(3.0, target_speed + 1.0), 2)
+                    base_env.set_target_speed(target_speed)
+                
+                elif event.key in (pygame.K_w, pygame.K_UP):
+                    target_height = round(min(1.0, target_height + 0.1), 2)
+                    base_env.set_target_height(target_height)
+                elif event.key in (pygame.K_s, pygame.K_DOWN):
+                    target_height = round(max(0.5, target_height - 0.1), 2)
+                    base_env.set_target_height(target_height)
 
 
         now = time.time()
@@ -173,7 +181,7 @@ if __name__ == "__main__":
         model_name = os.path.basename(current_model_path) if current_model_path else "Ожидание модели..."
         cam_status = "ВКЛ" if follow_cam else "ВЫКЛ"
         pygame.display.set_caption(
-           f"XPBD Walker [{model_name}] | Target Vy: {target_vel_y:.1f} m/s (A/D || arrows) | FPS: {target_fps} | Слежение (C): {cam_status}"
+           f"XPBD Walker [{model_name}] | Target Vy: {target_speed:.1f} m/s (A/D || arrows) | FPS: {target_fps} | Слежение (C): {cam_status}"
         )
 
         pygame.display.flip()

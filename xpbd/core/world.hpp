@@ -19,7 +19,7 @@ public:
     size_t substeps = 10;
     size_t iterations = 1;
     glm::vec2 gravity = {0.0f, -9.8f};
-    float drag = 10.0f;
+    float drag = 5.0f;
     float time_scale = 1.0f;
     float tick_rate = 60.0f;
     std::chrono::duration<double> delta_tick;

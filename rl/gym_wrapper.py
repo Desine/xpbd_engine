@@ -23,22 +23,21 @@ class XpbdWalkerGym(gym.Env):
             low=-np.inf, high=np.inf, shape=(OBS_DIM,), dtype=np.float32
         )
         
-    
-    def set_target_velocity_y(self, vy: float):
-        vy_clamped = float(np.clip(vy, -1.5, 2.5))
-        self.env.set_target_velocity(vy_clamped)
+    def set_target_speed(self, speed):
+        self.env.set_target_speed(speed)
+        
+    def set_target_height(self, height):
+        self.env.set_target_height(height)
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
-        obs, reward, fell, timeout = self.env.reset()
+        obs, reward, terminated, truncated = self.env.reset()
         return np.array(obs, dtype=np.float32), {}
 
     def step(self, action):
-        obs, reward, fell, timeout = self.env.step(action.tolist())
-        return (
-            np.array(obs, dtype=np.float32),
-            float(reward),
-            bool(fell),
-            bool(timeout),
-            {},
-        )
+        clipped_action = np.clip(action, -1.0, 1.0)
+        obs, reward, terminated, truncated = self.env.step(clipped_action.tolist())
+        
+        return (np.array(obs, dtype=np.float32), float(reward), bool(terminated), bool(truncated), {},)
+
+
