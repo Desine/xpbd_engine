@@ -246,8 +246,8 @@ AngleConstraintId Scene::add_angle_constraint(
     ParticleId id3,
     ParticleId id4,
     float compliance,
-    float min_angle,
-    float max_angle)
+    float min_angle_rad,
+    float max_angle_rad)
 {
     if (!particle_storage.contains(id1) ||
         !particle_storage.contains(id2) ||
@@ -260,8 +260,8 @@ AngleConstraintId Scene::add_angle_constraint(
     ac.id2 = id2;
     ac.id3 = id3;
     ac.id4 = id4;
-    ac.min_angle = min_angle;
-    ac.max_angle = max_angle;
+    ac.min_angle_rad = min_angle_rad;
+    ac.max_angle_rad = max_angle_rad;
     ac.compliance = compliance;
     return angle_constraint_storage.create(std::move(ac));
 }
@@ -438,7 +438,7 @@ AngularServoId Scene::add_angular_servo(
     servo.id2 = id2;
     servo.id3 = id3;
     servo.id4 = id4;
-    servo.target_angle = target_angle;
+    servo.target_angle_rad = target_angle;
     servo.kp = kp;
     servo.kd = kd;
     servo.max_torque = max_torque;
@@ -456,7 +456,7 @@ bool Scene::update_angular_servo(
     if (!servo)
         return false;
 
-    servo->target_angle = target_angle;
+    servo->target_angle_rad = target_angle;
     servo->kp = kp;
     servo->kd = kd;
     servo->max_torque = max_torque;
@@ -486,7 +486,7 @@ glm::vec2 Scene::get_pos(xpbd::ParticleId id) const
     auto *p = particle_storage.get(id);
     return p ? p->pos : glm::vec2(0.0f, 0.0f);
 }
-float Scene::get_angle(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::ParticleId p3, xpbd::ParticleId p4) const
+float Scene::get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::ParticleId p3, xpbd::ParticleId p4) const
 {
     glm::vec2 pos[4];
     pos[0] = get_pos(p1);
@@ -496,24 +496,21 @@ float Scene::get_angle(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::ParticleI
 
     return Utils::relative_angle_rad(pos[1] - pos[0], pos[3] - pos[2]);
 }
-float Scene::get_angle(xpbd::ParticleId p1, xpbd::ParticleId p2) const
+float Scene::get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2) const
 {
-    glm::vec2 pos[4];
-    pos[0] = get_pos(p1);
-    pos[1] = get_pos(p2);
-
-    return Utils::relative_angle_rad(pos[1] - pos[0], glm::vec2(0.0f, 1.0f));
+    glm::vec2 v = get_pos(p1) - get_pos(p2);
+    return Utils::relative_angle_rad(glm::vec2(0.0f, 1.0f), v);
 }
 
-float Scene::get_angular_servo_angle(xpbd::AngularServoId id) const
+float Scene::get_angular_servo_angle_rad(xpbd::AngularServoId id) const
 {
     const auto *s = angular_servo_storage.get(id);
-    return get_angle(s->id1, s->id2, s->id3, s->id4);
+    return get_angle_rad(s->id1, s->id2, s->id3, s->id4);
 }
-float Scene::get_angle_constraint_angle(xpbd::AngleConstraintId id) const
+float Scene::get_angle_constraint_angle_rad(xpbd::AngleConstraintId id) const
 {
     const auto *c = angle_constraint_storage.get(id);
-    return get_angle(c->id1, c->id2, c->id3, c->id4);
+    return get_angle_rad(c->id1, c->id2, c->id3, c->id4);
 }
 
 void Scene::print_branch(EntityId id, size_t depth)

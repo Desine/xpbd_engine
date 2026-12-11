@@ -12,7 +12,7 @@ namespace xpbd
         float invI1;
         float invI2;
         float invI;
-        float angle;
+        float angle_rad;
         float omega;
     };
     struct AngularMotor
@@ -26,7 +26,7 @@ namespace xpbd
     {
         ParticleId id1, id2;
         ParticleId id3, id4;
-        float target_angle;
+        float target_angle_rad;
         float kp;
         float kd;
         float max_torque;

@@ -91,7 +91,7 @@ cc_binary(
         "-lpthread",
         "-ldl",
     ],
-    data = glob(["body/**"]),
+    data = glob(["assets/entities/*.entity"]),
 )
 
 cc_test(
@@ -141,10 +141,24 @@ py_binary(
     name = "watch",
     srcs = glob(["rl/**/*.py"]),
     main = "rl/watch.py",
-    data = ["//:xpbd_env",] + glob(["body/*.entity",]),
+    data = ["//:xpbd_env",] + glob(["assets/entities/*.entity",]),
     imports = [".", "rl"],
     legacy_create_init = 0,
     deps = all_requirements,
 )
+
+py_binary(
+    name = "viewer",
+    srcs = glob(["rl/**/*.py"]),
+    main = "rl/viewer.py",
+    data = ["//:xpbd_env",] + glob([
+        "assets/entities/*.entity",
+        "assets/animations/**/*.json",
+        ]),
+    imports = [".", "rl"],
+    legacy_create_init = 0,
+    deps = all_requirements,
+)
+
 
 

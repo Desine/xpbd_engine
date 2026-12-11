@@ -42,13 +42,13 @@ void solve_angle_constraint(
 
     constexpr float TWO_PI = M_PI * 2.0f;
 
-    float angle = Utils::relative_angle_rad(dir1, dir2);
+    float angle_rad = Utils::relative_angle_rad(dir1, dir2);
 
-    if (angle < 0.0f)
-        angle += TWO_PI;
+    if (angle_rad < 0.0f)
+        angle_rad += TWO_PI;
 
-    float min_angle = std::fmod(ac.min_angle, TWO_PI);
-    float max_angle = std::fmod(ac.max_angle, TWO_PI);
+    float min_angle = std::fmod(ac.min_angle_rad, TWO_PI);
+    float max_angle = std::fmod(ac.max_angle_rad, TWO_PI);
 
     if (min_angle < 0.0f)
         min_angle += TWO_PI;
@@ -59,9 +59,9 @@ void solve_angle_constraint(
     bool inside;
 
     if (min_angle <= max_angle)
-        inside = angle >= min_angle && angle <= max_angle;
+        inside = angle_rad >= min_angle && angle_rad <= max_angle;
     else
-        inside = angle >= min_angle || angle <= max_angle;
+        inside = angle_rad >= min_angle || angle_rad <= max_angle;
 
     if (inside)
     {
@@ -76,8 +76,8 @@ void solve_angle_constraint(
             std::cos(a - b));
     };
 
-    float diffMin = signedAngleDiff(angle, min_angle);
-    float diffMax = signedAngleDiff(angle, max_angle);
+    float diffMin = signedAngleDiff(angle_rad, min_angle);
+    float diffMax = signedAngleDiff(angle_rad, max_angle);
 
     float C;
 

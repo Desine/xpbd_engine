@@ -23,15 +23,15 @@ void iterate(ParticleStorage &p, float dt, const glm::vec2 &gravity, float drag)
         if (hasDrag)
         {
             float speedSq = glm::dot(particle->vel, particle->vel);
-            float k = dragDt * particle->w;   
-            float invDamping = 1.0f / std::sqrt(1.0f + k * k * speedSq);
+            float k = dragDt * particle->w;
+            float x = k * k * speedSq;
+            float invDamping = 1.0f / (1.0f + 0.5f * x);
             particle->vel *= invDamping;
         }
 
         particle->prev = particle->pos;
         particle->pos += particle->vel * dt;
     }
-
 }
 
 void update_velocities(ParticleStorage &p, float dt)

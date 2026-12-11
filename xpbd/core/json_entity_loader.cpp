@@ -322,7 +322,7 @@ EntityId Scene::spawn_entity(
     std::string name,
     EntityId parent_id)
 {
-    const std::string folder = std::filesystem::current_path().generic_string() + "/body/";
+    const std::string folder = std::filesystem::current_path().generic_string() + "/assets/entities/";
     const std::string extension = ".entity";
     if (file_name.empty()) return {};
 

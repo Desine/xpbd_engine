@@ -1,0 +1,99 @@
+{
+  "name": "walk_loop",
+  "duration_ms": 1000,
+  "loop": true,
+  "visual_groups": [
+    {
+      "name": "Torso",
+      "color": "#2ca02c",
+      "width": 4.0,
+      "edges": [[0, 1], [1, 2]]
+    },
+    {
+      "name": "Left Side",
+      "color": "#1f77b4",
+      "width": 3.0,
+      "edges": [[0, 3], [3, 5], [5, 7], [1, 9], [9, 11]]
+    },
+    {
+      "name": "Right Side",
+      "color": "#d62728",
+      "width": 2.2,
+      "edges": [[0, 4], [4, 6], [6, 8], [1, 10], [10, 12]]
+    }
+  ],
+  "keyframes": [
+    {
+      "ms": 0,
+      "label": "Шаг левой вперед (опора)",
+      "angles": [
+        {"p1": 0, "p2": 1, "global": true, "angle": 0, "weight": 1.0, "comment": "torso"},
+        {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0, "comment": "head (ignored)"},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": 25, "weight": 1.0, "comment": "hip_L"},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": -20, "weight": 1.0, "comment": "hip_R"},
+        {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": -15, "weight": 1.0, "comment": "knee_L"},
+        {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": -25, "weight": 1.0, "comment": "knee_R"},
+        {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 90, "weight": 0.3, "comment": "ankle_L"},
+        {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 100, "weight": 0.0, "comment": "ankle_R"},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": -20, "weight": 0.0, "comment": "shoulder_L"},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": 25, "weight": 0.0, "comment": "shoulder_R"},
+        {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 20, "weight": 0.0, "comment": "elbow_L"},
+        {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 35, "weight": 0.0, "comment": "elbow_R"}
+      ]
+    },
+    {
+      "ms": 250,
+      "label": "Перенос правой ноги",
+      "angles": [
+        {"p1": 0, "p2": 1, "global": true, "angle": 0, "weight": 1.0},
+        {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": 5, "weight": 1.0},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": 35, "weight": 1.0},
+        {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": -5, "weight": 1.0},
+        {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": -65, "weight": 1.0},
+        {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 90, "weight": 0.3},
+        {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 85, "weight": 0.0},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": 0, "weight": 0.0},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": 0, "weight": 0.0},
+        {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 25, "weight": 0.0},
+        {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 25, "weight": 0.0}
+      ]
+    },
+    {
+      "ms": 500,
+      "label": "Шаг правой вперед (опора)",
+      "angles": [
+        {"p1": 0, "p2": 1, "global": true, "angle": 0, "weight": 1.0},
+        {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": -20, "weight": 1.0},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": 25, "weight": 1.0},
+        {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": -25, "weight": 1.0},
+        {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": -15, "weight": 1.0},
+        {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 100, "weight": 0.0},
+        {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 90, "weight": 0.3},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": 25, "weight": 0.0},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": -20, "weight": 0.0},
+        {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 35, "weight": 0.0},
+        {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 20, "weight": 0.0}
+      ]
+    },
+    {
+      "ms": 750,
+      "label": "Перенос левой ноги",
+      "angles": [
+        {"p1": 0, "p2": 1, "global": true, "angle": 0, "weight": 1.0},
+        {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": 35, "weight": 1.0},
+        {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": 5, "weight": 1.0},
+        {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": -65, "weight": 1.0},
+        {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": -5, "weight": 1.0},
+        {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 85, "weight": 0.0},
+        {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 90, "weight": 0.3},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": 0, "weight": 0.0},
+        {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": 0, "weight": 0.0},
+        {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 25, "weight": 0.0},
+        {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 25, "weight": 0.0}
+      ]
+    }
+  ]
+}

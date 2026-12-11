@@ -1,0 +1,100 @@
+{
+    "name": "get_up_jump",
+    "duration_ms": 1000,
+    "loop": false,
+    "visual_groups": [
+      {
+        "name": "Torso",
+        "color": "#2ca02c",
+        "width": 4.0,
+        "edges": [[0, 1], [1, 2]]
+      },
+      {
+        "name": "Left Side",
+        "color": "#1f77b4",
+        "width": 3.0,
+        "edges": [[0, 3], [3, 5], [5, 7], [1, 9], [9, 11]]
+      },
+      {
+        "name": "Right Side",
+        "color": "#d62728",
+        "width": 2.2,
+        "edges": [[0, 4], [4, 6], [6, 8], [1, 10], [10, 12]]
+      }
+    ],
+    "keyframes": [
+      {
+        "ms": 0,
+        "label": "Начальное положение (лежа влево, группировка)",
+        "angles": [
+          {"p1": 0, "p2": 1, "global": true, "angle": 90, "weight": 1.0, "comment": "torso (лежа влево)"},
+          {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0, "comment": "head"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": 90, "weight": 1.0, "comment": "hip_L (прямой угол к груди)"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": 90, "weight": 1.0, "comment": "hip_R (прямой угол к груди)"},
+          {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": -150, "weight": 1.0, "comment": "knee_L (согнуто)"},
+          {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": -150, "weight": 1.0, "comment": "knee_R (согнуто)"},
+          {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 90, "weight": 0.0, "comment": "ankle_L"},
+          {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 90, "weight": 0.0, "comment": "ankle_R"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": 30, "weight": 0.0, "comment": "shoulder_L"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": 30, "weight": 0.0, "comment": "shoulder_R"},
+          {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 45, "weight": 0.0, "comment": "elbow_L"},
+          {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 45, "weight": 0.0, "comment": "elbow_R"}
+        ]
+      },
+      {
+        "ms": 500,
+        "label": "Замах к голове (складка)",
+        "angles": [
+          {"p1": 0, "p2": 1, "global": true, "angle": 90, "weight": 1.0, "comment": "torso"},
+          {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0, "comment": "head"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": 150, "weight": 1.0, "comment": "hip_L (прижаты к груди)"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": 150, "weight": 1.0, "comment": "hip_R (прижаты к груди)"},
+          {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": 0, "weight": 1.0, "comment": "knee_L (прямо)"},
+          {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": 0, "weight": 1.0, "comment": "knee_R (прямо)"},
+          {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 110, "weight": 0.0, "comment": "ankle_L"},
+          {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 110, "weight": 0.0, "comment": "ankle_R"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": 160, "weight": 0.0, "comment": "shoulder_L"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": 160, "weight": 0.0, "comment": "shoulder_R"},
+          {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 0, "weight": 0.0, "comment": "elbow_L"},
+          {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 0, "weight": 0.0, "comment": "elbow_R"}
+        ]
+      },
+      {
+        "ms": 1000,
+        "label": "Выход / раскрытие (бедра прямой угол)",
+        "angles": [
+          {"p1": 0, "p2": 1, "global": true, "angle": 90, "weight": 0.0, "comment": "torso (weight 0)"},
+          {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0, "comment": "head"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": 90, "weight": 1.0, "comment": "hip_L (прямой угол)"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": 90, "weight": 1.0, "comment": "hip_R (прямой угол)"},
+          {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": 0, "weight": 1.0, "comment": "knee_L (прямо)"},
+          {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": 0, "weight": 1.0, "comment": "knee_R (прямо)"},
+          {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 100, "weight": 0.0, "comment": "ankle_L"},
+          {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 100, "weight": 0.0, "comment": "ankle_R"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": 45, "weight": 0.0, "comment": "shoulder_L"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": 45, "weight": 0.0, "comment": "shoulder_R"},
+          {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 10, "weight": 0.0, "comment": "elbow_L"},
+          {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 10, "weight": 0.0, "comment": "elbow_R"}
+        ]
+      },
+      {
+        "ms": 1000,
+        "label": "итоговое положение прямо",
+        "angles": [
+          {"p1": 0, "p2": 1, "global": true, "angle": 10, "weight": 1.0, "comment": "torso (weight 0)"},
+          {"p1": 0, "p2": 1, "p3": 1, "p4": 2, "angle": 0, "weight": 0.0, "comment": "head"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 3, "angle": 0, "weight": 1.0, "comment": "hip_L (прямой угол)"},
+          {"p1": 1, "p2": 0, "p3": 0, "p4": 4, "angle": 0, "weight": 1.0, "comment": "hip_R (прямой угол)"},
+          {"p1": 0, "p2": 3, "p3": 3, "p4": 5, "angle": 0, "weight": 1.0, "comment": "knee_L (прямо)"},
+          {"p1": 0, "p2": 4, "p3": 4, "p4": 6, "angle": 0, "weight": 1.0, "comment": "knee_R (прямо)"},
+          {"p1": 3, "p2": 5, "p3": 5, "p4": 7, "angle": 100, "weight": 0.0, "comment": "ankle_L"},
+          {"p1": 4, "p2": 6, "p3": 6, "p4": 8, "angle": 100, "weight": 0.0, "comment": "ankle_R"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 9, "angle": 45, "weight": 0.0, "comment": "shoulder_L"},
+          {"p1": 1, "p2": 0, "p3": 1, "p4": 10, "angle": 45, "weight": 0.0, "comment": "shoulder_R"},
+          {"p1": 1, "p2": 9, "p3": 9, "p4": 11, "angle": 10, "weight": 0.0, "comment": "elbow_L"},
+          {"p1": 1, "p2": 10, "p3": 10, "p4": 12, "angle": 10, "weight": 0.0, "comment": "elbow_R"}
+        ]
+      }
+    ]
+  }
+  

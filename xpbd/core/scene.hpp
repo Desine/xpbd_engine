@@ -66,10 +66,10 @@ struct Scene
         EntityId root_id = {});
 
     glm::vec2 get_pos(xpbd::ParticleId id) const;
-    float get_angle(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::ParticleId p3, xpbd::ParticleId p4) const;
-    float get_angle(xpbd::ParticleId p1, xpbd::ParticleId p2) const;
-    float get_angular_servo_angle(xpbd::AngularServoId id) const;
-    float get_angle_constraint_angle(xpbd::AngleConstraintId id) const;
+    float get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::ParticleId p3, xpbd::ParticleId p4) const;
+    float get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2) const;
+    float get_angular_servo_angle_rad(xpbd::AngularServoId id) const;
+    float get_angle_constraint_angle_rad(xpbd::AngleConstraintId id) const;
 
 
     void print_branch(EntityId id, size_t depth = 0);

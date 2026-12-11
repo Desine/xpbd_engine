@@ -48,7 +48,7 @@ bool get_angularData(
     if (data.invI < 1e-6f)
         return false;
 
-    data.angle = Utils::relative_angle_rad(dir1, dir2);
+    data.angle_rad = Utils::relative_angle_rad(dir1, dir2);
 
     data.omega =
         glm::dot(p4->vel - p3->vel, data.grad2) -
@@ -148,7 +148,7 @@ void solve_angularServo(
             data))
         return;
 
-    float angleError = servo.target_angle - data.angle;
+    float angleError = servo.target_angle_rad - data.angle_rad;
 
     angleError = std::atan2(
         std::sin(angleError),

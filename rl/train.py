@@ -3,7 +3,12 @@ import shutil
 import sys
 import glob
 from pathlib import Path
-import torch
+from gym_wrapper import XpbdGym
+from stable_baselines3 import PPO
+from stable_baselines3.common.env_util import make_vec_env
+from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
+from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
+
 
 RL_DIR = Path(__file__).resolve().parent
 RUNFILES_ROOT = RL_DIR.parent
@@ -15,21 +20,29 @@ for p in (str(RL_DIR), str(RUNFILES_ROOT)):
 if "BUILD_WORKSPACE_DIRECTORY" in os.environ:
     os.chdir(os.environ["BUILD_WORKSPACE_DIRECTORY"])
 
-import xpbd_env
-from gym_wrapper import XpbdWalkerGym
 
-from stable_baselines3 import PPO
-from stable_baselines3.common.env_util import make_vec_env
-from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
-from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
+class EnvStepsLoggerCallback(BaseCallback):
+    def _sync_steps(self) -> None:
+        per_env_physics_steps = self.num_timesteps // self.training_env.num_envs
+        self.training_env.env_method("set_env_step", per_env_physics_steps)
+
+    def _on_training_start(self) -> None:
+        self._sync_steps()
+
+    def _on_step(self) -> bool:
+        return True
+
+    def _on_rollout_end(self) -> None:
+        env_steps = self.num_timesteps // self.training_env.num_envs
+        self.logger.record("time/env_steps", env_steps)
+        self._sync_steps()
 
 
 if "--new" in sys.argv:
-  sys.argv.remove("--new")
-  for folder in ("rl/models", "rl/logs"):
-    shutil.rmtree(folder, ignore_errors=True)
+    sys.argv.remove("--new")
+    for folder in ("rl/models", "rl/logs"):
+        shutil.rmtree(folder, ignore_errors=True)
 
-    
 
 class SaveVecNormalizeCallback(BaseCallback):
     def __init__(self, save_freq: int, save_path: str, verbose: int = 0):
@@ -49,23 +62,28 @@ class SaveVecNormalizeCallback(BaseCallback):
 
 if __name__ == "__main__":
     if "--new" not in sys.argv:
-        print("Use: \"bazel run //:training -- --new\" to auto remove rl/models & rl/logs")
-    
+        print('Use: "bazel run //:training -- --new" to auto remove rl/models & rl/logs')
+
     os.makedirs("rl/models", exist_ok=True)
     os.makedirs("rl/logs", exist_ok=True)
 
-    N_ENVS = 12
+    N_ENVS = 20
     STATS_PATH = "rl/models/vec_normalize.pkl"
     SAVE_FREQ = max(100_000 // N_ENVS, 1)
 
-    raw_env = make_vec_env(XpbdWalkerGym, n_envs=N_ENVS, vec_env_cls=SubprocVecEnv)
+    raw_env = make_vec_env(XpbdGym, n_envs=N_ENVS, vec_env_cls=SubprocVecEnv)
 
     checkpoints = sorted(glob.glob("rl/models/*.zip"), key=os.path.getmtime)
+
 
     if checkpoints and os.path.exists(STATS_PATH):
         latest_model = checkpoints[-1]
         print(f"Продолжаем обучение с чекпоинта: {latest_model}")
+        
+        gamma = 0.995
+        
         vec_env = VecNormalize.load(STATS_PATH, raw_env)
+        vec_env.gamma = gamma
         vec_env.training = True
         vec_env.norm_reward = True
         model = PPO.load(
@@ -73,40 +91,58 @@ if __name__ == "__main__":
             env=vec_env,
             device="cpu",
             tensorboard_log="rl/logs/",
+            custom_objects={
+                "learning_rate": 1e-4,
+                "ent_coef": 0.01,
+                "n_steps": 512,
+                "batch_size": 512,
+                "gamma": gamma,
+                "gae_lambda": 0.95,
+                "clip_range": 0.2,
+                "n_epochs": 5,
+            },
         )
         reset_timesteps = False
+        print(
+            f"lr={model.learning_rate}, ent_coef={model.ent_coef}, "
+            f"n_steps={model.n_steps}, batch_size={model.batch_size}, "
+            f"gamma={model.gamma}"
+        )
     else:
         print("Начинаем новое обучение с нормализацией...")
+        
+        gamma = 0.99
+    
         vec_env = VecNormalize(
             raw_env,
             norm_obs=True,
             norm_reward=True,
             clip_obs=10.0,
             clip_reward=10.0,
-            gamma=0.99,
+            gamma=gamma,
         )
 
         def linear_schedule(initial_value: float):
             def func(progress_remaining: float) -> float:
                 return progress_remaining * initial_value
             return func
-        
+
         model = PPO(
             "MlpPolicy",
             vec_env,
             verbose=1,
             device="cpu",
             tensorboard_log="rl/logs/",
-            n_steps=1024,
+            n_steps=2048,
             batch_size=1024,
             n_epochs=10,
-            learning_rate=linear_schedule(3e-4),
-            gamma=0.99,
+            learning_rate=3e-4, #linear_schedule(3e-4),
+            gamma=gamma,
             gae_lambda=0.95,
             clip_range=0.2,
             ent_coef=0.01,
             policy_kwargs=dict(
-                log_std_init=-0.5,
+                log_std_init=0.2,
                 net_arch=dict(pi=[256, 256], vf=[256, 256]),
             ),
         )
@@ -123,11 +159,13 @@ if __name__ == "__main__":
             save_freq=SAVE_FREQ,
             save_path=STATS_PATH,
         ),
+        EnvStepsLoggerCallback(),
     ]
+
 
     try:
         model.learn(
-            total_timesteps=2_000_000,
+            total_timesteps=1_000_000 if checkpoints else 5_000_000,
             callback=callbacks,
             reset_num_timesteps=reset_timesteps,
         )
@@ -143,4 +181,3 @@ if __name__ == "__main__":
             vec_env.close()
         except (EOFError, BrokenPipeError):
             pass
-

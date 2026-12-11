@@ -1,21 +1,25 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
-#include "environment.hpp"
+
+#include "env_base.hpp"
+#include "human_env.hpp"
 
 namespace py = pybind11;
 
-PYBIND11_MODULE(xpbd_env, m) {
-    py::class_<environment::WalkerEnv>(m, "WalkerEnv")
+PYBIND11_MODULE(xpbd_env, m)
+{
+    m.doc() = "XPBD Reinforcement Learning Environment bindings";
+
+    using Env = xbpd_rl::HumanEnv;
+
+    py::class_<Env>(m, "RLEnv")
         .def(py::init<>())
-        .def("get_observation_dimension", &environment::WalkerEnv::get_observation_dimension)
-        .def("get_action_dimension", &environment::WalkerEnv::get_action_dimension)
-        .def("reset", &environment::WalkerEnv::reset)
-        .def("step", &environment::WalkerEnv::step)
-        .def("set_target_speed", [](environment::WalkerEnv& self, float speed) {
-            self.set_target_speed(speed);
-        }, py::arg("speed"))
-        .def("set_target_height", [](environment::WalkerEnv& self, float height) {
-            self.set_target_height(height);
-        }, py::arg("height"))
-        .def("get_render_data", &environment::WalkerEnv::get_render_data);
+        .def("get_step_dt", &Env::get_step_dt)
+        .def("set_env_step", &Env::set_env_step, py::arg("count"))
+        .def("get_observation_dimension", &Env::get_observation_dimension)
+        .def("get_action_dimension", &Env::get_action_dimension)
+        .def("reset", &Env::reset)
+        .def("step", &Env::step, py::arg("action"))
+        .def("set_control_axes", &Env::set_control_axes, py::arg("axes"))
+        .def("get_render_data", &Env::get_render_data);
 }

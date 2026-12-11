@@ -21,8 +21,8 @@ namespace xpbd
     {
         ParticleId id1, id2;
         ParticleId id3, id4;
-        float min_angle;
-        float max_angle;
+        float min_angle_rad;
+        float max_angle_rad;
         float compliance;
         float lambda = 0.0f;
     };
