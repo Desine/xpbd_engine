@@ -71,8 +71,7 @@ void solve_volume_constraint(
         const glm::vec2 &pi_prev = particlePrev->pos;
         const glm::vec2 &pi_next = particleNext->pos;
 
-        glm::vec2 grad =
-            0.5f * Utils::perpCW2d(pi_next - pi_prev);
+        glm::vec2 grad = 0.5f * Utils::perp_cw_2d(pi_next - pi_prev);
 
         grads[i] = grad;
 

@@ -194,21 +194,21 @@ public:
 
         for (const auto &c : world.pecc)
         {
-            obs.pelvis_touching |= pelvis_id == c.point;
-            obs.shoulder_touching |= shoulder_id == c.point;
-            obs.head_touching |= head_id == c.point;
+            obs.pelvis_touching |= pelvis == c.point;
+            obs.shoulder_touching |= shoulder == c.point;
+            obs.head_touching |= head == c.point;
 
-            obs.ankle_touching1 |= ankle1_id == c.point;
-            obs.ankle_touching2 |= ankle2_id == c.point;
+            obs.ankle_touching1 |= ankle1 == c.point;
+            obs.ankle_touching2 |= ankle2 == c.point;
 
-            obs.toes_touching1 |= toes1_id == c.point;
-            obs.toes_touching2 |= toes2_id == c.point;
+            obs.toes_touching1 |= toes1 == c.point;
+            obs.toes_touching2 |= toes2 == c.point;
 
-            obs.elbow_touching1 |= elbow1_id == c.point;
-            obs.elbow_touching2 |= elbow2_id == c.point;
+            obs.elbow_touching1 |= elbow1 == c.point;
+            obs.elbow_touching2 |= elbow2 == c.point;
 
-            obs.hand_touching1 |= palm1_id == c.point;
-            obs.hand_touching2 |= palm2_id == c.point;
+            obs.hand_touching1 |= palm1 == c.point;
+            obs.hand_touching2 |= palm2 == c.point;
         }
 
         return obs;

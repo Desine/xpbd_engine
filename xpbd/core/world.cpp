@@ -11,9 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <print>
 #include <type_traits>
-#include <unordered_map>
 #include <utility>
 
 namespace xpbd
@@ -70,15 +68,18 @@ void World::update_loop()
     while (update_state != UpdateState::Stopped)
     {
         update_cv.wait(lock, [this]
-                      { return update_state == UpdateState::Running ||
-                               update_state == UpdateState::StepOnce ||
-                               update_state == UpdateState::Stopped; });
+                       { return update_state == UpdateState::Running ||
+                                update_state == UpdateState::StepOnce ||
+                                update_state == UpdateState::Stopped; });
         if (update_state == UpdateState::Stopped)
             break;
 
         lock.unlock();
         const auto start = std::chrono::steady_clock::now();
-        step();
+        {
+            std::lock_guard<std::mutex> lock(scene_mutex);
+            step();
+        }
         last_step_time = std::chrono::steady_clock::now() - start;
         {
             std::lock_guard<std::mutex> scene_lock(scene_mutex);
@@ -97,14 +98,13 @@ void World::update_loop()
 
         next_update_time_point += delta_tick;
         update_cv.wait_until(lock, next_update_time_point,
-                            [this]
-                            { return update_state != UpdateState::Running; });
+                             [this]
+                             { return update_state != UpdateState::Running; });
     }
 }
 
 void World::step()
 {
-    std::lock_guard<std::mutex> lock(scene_mutex);
     if (substeps == 0 || tick_rate <= 0.0f)
         return;
 
@@ -126,17 +126,23 @@ void World::step()
 
         const size_t polygonCount = scene.polygon_collider_storage.size();
         const size_t pointsCount = scene.points_collider_storage.size();
-        spatial_hash_aabb.clear();
-        for (size_t i = 0; i < polygonCount; ++i)
+
+        if (use_spatial_hashing)
         {
-            spatial_hash_aabb.add_aabb(polygon_colliders_aabbs[i], i);
+            spatial_hash_aabb.clear();
+            spatial_hash_aabb.prepare(polygonCount);
+            for (size_t i = 0; i < polygonCount; ++i)
+            {
+                spatial_hash_aabb.add_aabb(polygon_colliders_aabbs[i], i);
+            }
         }
 
-        std::vector<PolygonCache> caches(polygonCount);
+        if (polygon_caches.capacity() < polygonCount)
+            polygon_caches.resize(polygonCount * 2);
         for (size_t i = 0; i < polygonCount; ++i)
         {
             const auto *polygon = scene.polygon_collider_storage.at(i);
-            auto &cache = caches[i];
+            auto &cache = polygon_caches[i];
             const size_t n = polygon->indices.size();
             cache.positions_size = n;
             cache.positions.resize(n);
@@ -156,36 +162,70 @@ void World::step()
         }
 
         pecc.clear();
-        for (size_t i = 0; i < polygonCount + pointsCount; ++i)
+        auto build_collision = [&](const PointsCollider *sourceCollider, const AABB &sourceBox, size_t target)
         {
-            const bool sourceIsPolygon = i < polygonCount;
-            const PointsCollider *sourceCollider = sourceIsPolygon
-                                                       ? scene.polygon_collider_storage.at(i)
-                                                       : scene.points_collider_storage.at(i - polygonCount);
-            const AABB &sourceBox = sourceIsPolygon
-                                        ? polygon_colliders_aabbs[i]
-                                        : points_colliders_aabbs[i - polygonCount];
+            const PointsCollider &points = *sourceCollider;
+            const PointsCollider &polygon = *scene.polygon_collider_storage.at(target);
+            const AABB &intersection = sourceBox.get_intersection(polygon_colliders_aabbs[target]);
 
-            for (size_t target = 0; target < polygonCount; ++target)
+            PointsPolygonCollision collision{
+                points.indices,
+                polygon.indices,
+                0.5f * (points.static_friction + polygon.static_friction),
+                0.5f * (points.kinetic_friction + polygon.kinetic_friction),
+                0.5f * (points.compliance + polygon.compliance),
+                intersection,
+                polygon_caches[target],
+            };
+            add_point_edge_collision_constraints(*this, collision);
+        };
+
+        if (use_spatial_hashing)
+        {
+            static thread_local std::vector<size_t> candidates;
+
+            for (size_t i = 0; i < polygonCount + pointsCount; ++i)
             {
-                if (sourceIsPolygon && i == target)
-                    continue;
-                if (!sourceBox.collide(polygon_colliders_aabbs[target]))
-                    continue;
+                const bool sourceIsPolygon = i < polygonCount;
+                const PointsCollider *sourceCollider = sourceIsPolygon
+                                                           ? scene.polygon_collider_storage.at(i)
+                                                           : scene.points_collider_storage.at(i - polygonCount);
+                const AABB &sourceBox = sourceIsPolygon
+                                            ? polygon_colliders_aabbs[i]
+                                            : points_colliders_aabbs[i - polygonCount];
 
-                const PointsCollider &points = *sourceCollider;
-                const PointsCollider &polygon = *scene.polygon_collider_storage.at(target);
-                const AABB &intersection = sourceBox.get_intersection(polygon_colliders_aabbs[target]);
+                if (sourceIsPolygon)
+                    spatial_hash_aabb.get_overlapping_aabb_ids_excludeId(candidates, sourceBox, i);
+                else
+                    spatial_hash_aabb.get_overlapping_aabb_ids(candidates, sourceBox);
 
-                PointsPolygonCollision collision;
-                collision.points = points.indices;
-                collision.polygon = polygon.indices;
-                collision.static_friction = 0.5f * (points.static_friction + polygon.static_friction);
-                collision.kinetic_friction = 0.5f * (points.kinetic_friction + polygon.kinetic_friction);
-                collision.compliance = 0.5f * (points.compliance + polygon.compliance);
-                collision.box = intersection;
-                collision.cache = caches[target];
-                add_point_edge_collision_constraints_from_points_polygon_collision(pecc, scene.particle_storage, collision);
+                for (size_t target : candidates)
+                {
+                    build_collision(sourceCollider, sourceBox, target);
+                }
+            }
+        }
+        else
+        {
+            for (size_t i = 0; i < polygonCount + pointsCount; ++i)
+            {
+                const bool sourceIsPolygon = i < polygonCount;
+                const PointsCollider *sourceCollider = sourceIsPolygon
+                                                           ? scene.polygon_collider_storage.at(i)
+                                                           : scene.points_collider_storage.at(i - polygonCount);
+                const AABB &sourceBox = sourceIsPolygon
+                                            ? polygon_colliders_aabbs[i]
+                                            : points_colliders_aabbs[i - polygonCount];
+
+                for (size_t target = 0; target < polygonCount; ++target)
+                {
+                    if (sourceIsPolygon && i == target)
+                        continue;
+                    if (!sourceBox.collide(polygon_colliders_aabbs[target]))
+                        continue;
+
+                    build_collision(sourceCollider, sourceBox, target);
+                }
             }
         }
 

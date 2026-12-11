@@ -1,4 +1,5 @@
 #pragma once
+#include "particle.hpp"
 #include "storage/handles.hpp"
 #include "xpbd/solver/spatial_hashing.hpp"
 
@@ -16,12 +17,6 @@ struct PointsCollider
     uint32_t layer;
     uint32_t mask;
 };
-struct PointEdgeCollision
-{
-    ParticleId point;
-    ParticleId edge1;
-    ParticleId edge2;
-};
 struct PolygonCache
 {
     std::vector<glm::vec2> positions;
@@ -31,23 +26,32 @@ struct PolygonCache
 };
 struct PointsPolygonCollision
 {
-    std::vector<ParticleId> points;
-    std::vector<ParticleId> polygon;
+    const std::vector<ParticleId> &points;
+    const std::vector<ParticleId> &polygon;
     float static_friction;
     float kinetic_friction;
     float compliance;
-    AABB box;
-    PolygonCache cache;
+    const AABB intersection;
+    const PolygonCache &cache;
+};
+struct PointEdgeCollision
+{
+    Particle *point = nullptr;
+    Particle *edge1 = nullptr;
+    Particle *edge2 = nullptr;
 };
 struct PointEdgeCollisionConstraints
 {
-    ParticleId point;
-    ParticleId edge1;
-    ParticleId edge2;
-    float static_friction;
-    float kinetic_friction;
-    float compliance;
-    float lambdaN = 0.0f;
-    float lambdaT = 0.0f;
+    Particle *point = nullptr;
+    Particle *edge1 = nullptr;
+    Particle *edge2 = nullptr;
+    float static_friction = 0;
+    float kinetic_friction = 0;
+    float compliance = 0;
+    float lambdaN = 0;
+    float lambda_t = 0;
+    float t = 0;
+    glm::vec2 n{0, 0};
+    float w = 0;
 };
 } // namespace xpbd

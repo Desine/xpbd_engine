@@ -3,7 +3,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
-#include <ankerl/unordered_dense.h>
+#include <cstdint>
 
 namespace xpbd
 {
@@ -13,83 +13,99 @@ struct AABB
     float l, r, b, t;
     uint32_t layer, mask;
 
-    bool intersects(const AABB &other) const
+    bool intersects(const AABB &other) const noexcept
     {
         return !(r < other.l || l > other.r || t < other.b || b > other.t);
     }
-    bool layer_mask_collide(const AABB &other) const
+    bool layer_mask_collide(const AABB &other) const noexcept
     {
-        return mask & other.layer || other.mask & layer;
+        return (mask & other.layer) || (other.mask & layer);
     }
-    bool collide(const AABB &other) const
+    bool collide(const AABB &other) const noexcept
     {
         return intersects(other) && layer_mask_collide(other);
     }
 
-    AABB get_intersection(const AABB &o) const
+    AABB get_intersection(const AABB &o) const noexcept
     {
         return {
             std::max(l, o.l),
             std::min(r, o.r),
             std::max(b, o.b),
-            std::min(t, o.t)};
+            std::min(t, o.t),
+            0, 0};
     }
 
-    bool contains_point(const glm::vec2 &point) const
+    bool contains_point(const glm::vec2 &point) const noexcept
     {
         return point.x >= l && point.x <= r && point.y >= b && point.y <= t;
-    }
-};
-
-struct CellCoord
-{
-    int x;
-    int y;
-
-    bool operator==(const CellCoord &other) const noexcept
-    {
-        return x == other.x && y == other.y;
-    }
-};
-
-struct CellCoordHash
-{
-    using is_avalanching = void;
-    size_t operator()(const CellCoord &c) const noexcept
-    {
-        return ankerl::unordered_dense::hash<uint64_t>{}(
-            (static_cast<uint64_t>(static_cast<uint32_t>(c.x)) << 32) |
-            static_cast<uint32_t>(c.y));
     }
 };
 
 class SpatialHashAABB
 {
 public:
-    size_t cellSize;
-    size_t tableReserve;
-    size_t bucketReserve;
-    size_t outIdsReserve;
-    ankerl::unordered_dense::map<CellCoord, std::vector<size_t>, CellCoordHash> idTable;
-    ankerl::unordered_dense::map<size_t, AABB> aabbTable;
+    float invCellSize;
+    size_t tableMask;
 
-    explicit SpatialHashAABB(size_t cellSize = 5, size_t tableReserve = 1024, size_t bucketReserve = 32, size_t outIdsReserve = 10)
-        : cellSize(cellSize), tableReserve(tableReserve), bucketReserve(bucketReserve), outIdsReserve(outIdsReserve)
+    struct Bucket
     {
-        clear();
+        uint32_t gen = 0;
+        std::vector<size_t> ids;
+    };
+
+    std::vector<Bucket> buckets;
+    std::vector<AABB> aabbs;
+    
+    mutable std::vector<uint32_t> queryStamp;
+    mutable uint32_t currentQuery = 0;
+    uint32_t currentGen = 1;
+
+    // tableSize ОБЯЗАТЕЛЬНО степень двойки (например, 1024, 2048, 4096)
+    explicit SpatialHashAABB(float cellSize = 5.0f, size_t tableSize = 2048, size_t bucketReserve = 32, size_t maxObjectsReserve = 512)
+        : invCellSize(1.0f / cellSize), tableMask(tableSize - 1)
+    {
+        buckets.resize(tableSize);
+        for (auto &b : buckets)
+        {
+            b.ids.reserve(bucketReserve);
+        }
+        aabbs.reserve(maxObjectsReserve);
+        queryStamp.reserve(maxObjectsReserve);
     }
 
-    void clear()
+    // Очистка за O(1) — без освобождения памяти
+    void clear() noexcept
     {
-        idTable.clear();
-        idTable.reserve(tableReserve);
-
-        aabbTable.clear();
-        aabbTable.reserve(tableReserve);
+        ++currentGen;
+        if (currentGen == 0) // Защита от переполнения uint32_t раз в ~4 млрд шагов
+        {
+            for (auto &b : buckets)
+                b.gen = 0;
+            currentGen = 1;
+        }
     }
 
+    // Подготовка буфера под текущее количество полигонов (вызывать перед циклом add_aabb)
+    void prepare(size_t maxIdCount)
+    {
+        if (aabbs.size() < maxIdCount)
+        {
+            aabbs.resize(maxIdCount);
+            queryStamp.resize(maxIdCount, 0);
+        }
+    }
+
+    // id должен быть плотным индексом от 0 до polygonCount - 1 (как в твоем World::step)
     void add_aabb(const AABB &aabb, size_t id)
     {
+        if (id >= aabbs.size())
+        {
+            aabbs.resize(id + 1);
+            queryStamp.resize(id + 1, 0);
+        }
+        aabbs[id] = aabb;
+
         int startX, endX, startY, endY;
         get_cell_range(aabb, startX, endX, startY, endY);
 
@@ -97,18 +113,22 @@ public:
         {
             for (int cx = startX; cx <= endX; ++cx)
             {
-                auto &bucket = idTable[CellCoord{cx, cy}];
-                bucket.reserve(bucketReserve);
-                bucket.emplace_back(id);
+                Bucket &bucket = buckets[hash_coords(cx, cy)];
+                if (bucket.gen != currentGen)
+                {
+                    bucket.gen = currentGen;
+                    bucket.ids.clear();
+                }
+                bucket.ids.push_back(id);
             }
         }
-        aabbTable.insert({id, aabb});
     }
 
     void get_overlapping_aabb_ids(std::vector<size_t> &out, const AABB &aabb) const
     {
         out.clear();
-        out.reserve(outIdsReserve);
+        next_query_stamp();
+
         int startX, endX, startY, endY;
         get_cell_range(aabb, startX, endX, startY, endY);
 
@@ -116,24 +136,30 @@ public:
         {
             for (int x = startX; x <= endX; ++x)
             {
-                auto idT = idTable.find(CellCoord{x, y});
-                for (size_t id : idT->second)
+                const Bucket &bucket = buckets[hash_coords(x, y)];
+                if (bucket.gen != currentGen)
+                    continue;
+
+                for (size_t id : bucket.ids)
                 {
-                    auto aabbT = aabbTable.find(id);
-                    if (aabbT != aabbTable.end() && aabb.collide(aabbT->second))
+                    if (queryStamp[id] == currentQuery)
+                        continue;
+                    queryStamp[id] = currentQuery;
+
+                    if (aabb.collide(aabbs[id]))
                     {
-                        out.emplace_back(id);
+                        out.push_back(id);
                     }
                 }
             }
         }
-        dedup_sort(out);
     }
 
     void get_overlapping_aabb_ids_excludeId(std::vector<size_t> &out, const AABB &aabb, size_t excludeId) const
     {
         out.clear();
-        out.reserve(outIdsReserve);
+        next_query_stamp();
+
         int startX, endX, startY, endY;
         get_cell_range(aabb, startX, endX, startY, endY);
 
@@ -141,40 +167,51 @@ public:
         {
             for (int x = startX; x <= endX; ++x)
             {
-                auto idT = idTable.find(CellCoord{x, y});
-                if (idT != idTable.end())
+                const Bucket &bucket = buckets[hash_coords(x, y)];
+                if (bucket.gen != currentGen)
+                    continue;
+
+                for (size_t id : bucket.ids)
                 {
-                    for (size_t id : idT->second)
+                    if (id == excludeId || queryStamp[id] == currentQuery)
+                        continue;
+                    queryStamp[id] = currentQuery;
+
+                    if (aabb.collide(aabbs[id]))
                     {
-                        if (id == excludeId)
-                            continue;
-                        auto aabbT = aabbTable.find(id);
-                        if (aabbT != aabbTable.end() && aabb.collide(aabbT->second))
-                        {
-                            out.emplace_back(id);
-                        }
+                        out.push_back(id);
                     }
                 }
             }
         }
-        dedup_sort(out);
     }
 
 private:
+    inline size_t hash_coords(int x, int y) const noexcept
+    {
+        // Классический пространственный хеш Тёшнера (Teschner) для 2D
+        const uint32_t h = (static_cast<uint32_t>(x) * 73856093u) ^ (static_cast<uint32_t>(y) * 19349663u);
+        return static_cast<size_t>(h) & tableMask;
+    }
+
     inline void get_cell_range(const AABB &aabb,
                                int &startX, int &endX,
                                int &startY, int &endY) const noexcept
     {
-        startX = static_cast<int>(std::floor(aabb.l / cellSize));
-        endX = static_cast<int>(std::floor(aabb.r / cellSize));
-        startY = static_cast<int>(std::floor(aabb.b / cellSize));
-        endY = static_cast<int>(std::floor(aabb.t / cellSize));
+        startX = static_cast<int>(std::floor(aabb.l * invCellSize));
+        endX = static_cast<int>(std::floor(aabb.r * invCellSize));
+        startY = static_cast<int>(std::floor(aabb.b * invCellSize));
+        endY = static_cast<int>(std::floor(aabb.t * invCellSize));
     }
 
-    static inline void dedup_sort(std::vector<size_t> &vec)
+    inline void next_query_stamp() const noexcept
     {
-        std::sort(vec.begin(), vec.end());
-        vec.erase(std::unique(vec.begin(), vec.end()), vec.end());
+        ++currentQuery;
+        if (currentQuery == 0)
+        {
+            std::fill(queryStamp.begin(), queryStamp.end(), 0);
+            currentQuery = 1;
+        }
     }
 };
 } // namespace xpbd

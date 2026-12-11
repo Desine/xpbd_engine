@@ -69,15 +69,8 @@ void solve_angle_constraint(
         return;
     }
 
-    auto signedAngleDiff = [](float a, float b)
-    {
-        return std::atan2(
-            std::sin(a - b),
-            std::cos(a - b));
-    };
-
-    float diffMin = signedAngleDiff(angle_rad, min_angle);
-    float diffMax = signedAngleDiff(angle_rad, max_angle);
+    float diffMin = Utils::signed_angle_diff(angle_rad, min_angle);
+    float diffMax = Utils::signed_angle_diff(angle_rad, max_angle);
 
     float C;
 
@@ -86,8 +79,8 @@ void solve_angle_constraint(
     else
         C = diffMax;
 
-    glm::vec2 grad1 = Utils::perpCCW2d(dir1) / len1Sq;
-    glm::vec2 grad2 = Utils::perpCCW2d(dir2) / len2Sq;
+    glm::vec2 grad1 = Utils::perp_ccw_2d(dir1) / len1Sq;
+    glm::vec2 grad2 = Utils::perp_ccw_2d(dir2) / len2Sq;
 
     float w1 = particle1->w;
     float w2 = particle2->w;

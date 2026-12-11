@@ -1,5 +1,6 @@
 #pragma once
 #include "glm/glm.hpp"
+#include "glm/gtc/constants.hpp"
 
 namespace Utils
 {
@@ -7,11 +8,11 @@ inline float cross(const glm::vec2 &a, const glm::vec2 &b)
 {
     return a.x * b.y - a.y * b.x;
 }
-inline glm::vec2 perpCW2d(const glm::vec2 &v)
+inline glm::vec2 perp_cw_2d(const glm::vec2 &v)
 {
     return glm::vec2(v.y, -v.x);
 }
-inline glm::vec2 perpCCW2d(const glm::vec2 &v)
+inline glm::vec2 perp_ccw_2d(const glm::vec2 &v)
 {
     return glm::vec2(-v.y, v.x);
 }
@@ -24,7 +25,15 @@ inline float oriented_angle_2d(const glm::vec2 &a, const glm::vec2 &b)
     float angle = glm::acos(glm::clamp(glm::dot(glm::normalize(a), glm::normalize(b)), -1.0f, 1.0f));
     return (cross(a, b) < 0.0f) ? -angle : angle;
 }
-
+inline float signed_angle_diff(float a, float b)
+    {
+        float d = a - b;
+        if (d > M_PI)
+            d -= glm::two_pi<float>();
+        else if (d < -M_PI)
+            d += glm::two_pi<float>();
+        return d;
+    };
 inline glm::mat2 rotation_matrix_from_angle_2d(float angle)
 {
     float c = cos(angle);

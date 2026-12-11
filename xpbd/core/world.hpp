@@ -23,15 +23,19 @@ public:
     float time_scale = 1.0f;
     float tick_rate = 60.0f;
     std::chrono::duration<double> delta_tick;
+    bool use_spatial_hashing = true;
 
     Scene scene;
     std::mutex scene_mutex;
 
     std::vector<AABB> polygon_colliders_aabbs;
     std::vector<AABB> points_colliders_aabbs;
-    SpatialHashAABB spatial_hash_aabb;
-    std::vector<PointEdgeCollisionConstraints> pecc;
+    SpatialHashAABB spatial_hash_aabb{3.0f, 512, 16, 128};
+    std::vector<PolygonCache> polygon_caches;
     std::vector<size_t> overlapping_aabb_ids;
+    std::vector<Particle *> filtered_particles;
+    std::vector<PointEdgeCollision> detections;
+    std::vector<PointEdgeCollisionConstraints> pecc;
 
     Scene draw_scene;
     std::mutex draw_scene_mutex;

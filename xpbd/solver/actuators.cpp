@@ -32,8 +32,8 @@ bool get_angularData(
     if (len1Sq < 1e-6f || len2Sq < 1e-6f)
         return false;
 
-    data.grad1 = Utils::perpCCW2d(dir1) / len1Sq;
-    data.grad2 = Utils::perpCCW2d(dir2) / len2Sq;
+    data.grad1 = Utils::perp_ccw_2d(dir1) / len1Sq;
+    data.grad2 = Utils::perp_ccw_2d(dir2) / len2Sq;
 
     data.invI1 =
         (p1->w + p2->w) *

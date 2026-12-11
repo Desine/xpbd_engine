@@ -28,6 +28,7 @@ public:
     using Action = std::vector<float>;
 
     xpbd::World world{};
+    bool use_spatial_hashing = false;
 
     size_t action_dimension = 6;
     size_t episode_step = 0;
@@ -91,6 +92,8 @@ public:
 
     virtual StateTuple reset()
     {
+        world.use_spatial_hashing = use_spatial_hashing;
+
         episode_step = 0;
         episode_count++;
 
@@ -144,7 +147,8 @@ public:
     {
         return static_cast<float>(steps_per_action) / (world.time_scale * world.tick_rate);
     }
-    void set_env_step(size_t step){
+    void set_env_step(size_t step)
+    {
         env_step = step;
     }
 
@@ -185,7 +189,6 @@ public:
 
         return {points, lines};
     }
-    
 };
 
 } // namespace xbpd_rl

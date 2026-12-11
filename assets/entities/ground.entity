@@ -2,18 +2,57 @@
   "name": "ground",
   "offset": [0, 0],
   "Particles": [
-    { "pos": [60, -1], "mass": 0 },
-    { "pos": [55, 20], "mass": 0 },
-    { "pos": [55, 3], "mass": 0 },
-    { "pos": [-55, 3], "mass": 0 },
+    { "pos": [-60, -1], "mass": 0 },
+    { "pos": [-55, -1], "mass": 0 },
+    { "pos": [-55,  3], "mass": 0 },
     { "pos": [-55, 20], "mass": 0 },
-    { "pos": [-60, -1], "mass": 0 }
+    { "pos": [-19, -1], "mass": 0 },
+    { "pos": [-19,  3], "mass": 0 },
+    { "pos": [-17, -1], "mass": 0 },
+    { "pos": [-17,  3], "mass": 0 },
+    { "pos": [ 17, -1], "mass": 0 },
+    { "pos": [ 17,  3], "mass": 0 },
+    { "pos": [ 19, -1], "mass": 0 },
+    { "pos": [ 19,  3], "mass": 0 },
+    { "pos": [ 55, -1], "mass": 0 },
+    { "pos": [ 55,  3], "mass": 0 },
+    { "pos": [ 55, 20], "mass": 0 },
+    { "pos": [ 60, -1], "mass": 0 }
   ],
   "PolygonColliders": [
     {
-      "indices": [0, 1, 2, 3, 4, 5],
-      "static_friction": 0.1,
-      "kinetic_friction": 0.1,
+      "name": "left_wall",
+      "indices": [0, 1, 2, 3],
+      "static_friction": 0.3,
+      "kinetic_friction": 0.4,
+      "compliance": 0.0
+    },
+    {
+      "name": "floor_left",
+      "indices": [1, 6, 7, 2],
+      "static_friction": 0.3,
+      "kinetic_friction": 0.4,
+      "compliance": 0.0
+    },
+    {
+      "name": "floor_middle",
+      "indices": [4, 10, 11, 5],
+      "static_friction": 0.3,
+      "kinetic_friction": 0.4,
+      "compliance": 0.0
+    },
+    {
+      "name": "floor_right",
+      "indices": [8, 12, 13, 9],
+      "static_friction": 0.3,
+      "kinetic_friction": 0.4,
+      "compliance": 0.0
+    },
+    {
+      "name": "right_wall",
+      "indices": [12, 15, 14, 13],
+      "static_friction": 0.3,
+      "kinetic_friction": 0.4,
       "compliance": 0.0
     }
   ]
