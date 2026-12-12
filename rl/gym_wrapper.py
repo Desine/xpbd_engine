@@ -40,10 +40,9 @@ class XpbdGym(gym.Env):
         return np.array(obs, dtype=np.float32), {}
 
     def step(self, action):
-        clipped_action = np.clip(action, -1.0, 1.0)
-        obs, reward, terminated, truncated = self.env.step(clipped_action.tolist())
+        obs, reward, terminated, truncated = self.env.step(action)
         return (
-            np.array(obs, dtype=np.float32),
+            obs,
             float(reward),
             bool(terminated),
             bool(truncated),

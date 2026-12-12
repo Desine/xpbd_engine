@@ -45,10 +45,12 @@ public:
     Action curr_action;
     Action prev_action;
 
+    std::vector<float> observation;
+
     virtual ~EnvBase() = default;
 
     virtual ObsType collect_observations() = 0;
-    virtual std::vector<float> flatten_observations(const ObsType &obs) const = 0;
+    virtual std::vector<float> flatten_observations(const ObsType &obs) = 0;
     virtual float compute_reward(const ObsType &obs) = 0;
     virtual State evaluate_state(const ObsType &obs) = 0;
     virtual void apply_action(const Action &action) = 0;
@@ -61,7 +63,7 @@ public:
     {
     }
 
-    size_t get_observation_dimension() const
+    size_t get_observation_dimension()
     {
         ObsType dummy{};
         return flatten_observations(dummy).size();
@@ -85,7 +87,7 @@ public:
         return seconds * world.time_scale * world.tick_rate;
     }
 
-    StateTuple make_tuple(const State &state, const ObsType &obs) const
+    StateTuple make_tuple(const State &state, const ObsType &obs)
     {
         return std::make_tuple(flatten_observations(obs), state.reward, state.terminated, state.truncated);
     }
@@ -111,12 +113,17 @@ public:
         return make_tuple(state, current_obs);
     }
 
-    StateTuple step(const Action &action)
+    StateTuple step_ptr(const float *action_ptr, size_t size)
     {
-        if (action.size() == action_dimension)
-            apply_action(action);
+        if (size == action_dimension)
+        {
+            std::copy(action_ptr, action_ptr + size, curr_action.begin());
+            apply_action(curr_action);
+        }
         else
-            std::println("Error at EnvBase::step: action.size() != action_dimension");
+        {
+            std::println("Error at EnvBase::step_ptr: action size != action_dimension");
+        }
 
         for (size_t s = 0; s < steps_per_action; ++s)
         {
@@ -125,14 +132,12 @@ public:
             world.step();
         }
 
-        prev_action = std::move(curr_action);
-        curr_action = action;
-
         ObsType current_obs = collect_observations();
         State state = evaluate_state(current_obs);
         StateTuple result = make_tuple(state, current_obs);
         prev_obs = current_obs;
 
+        std::swap(prev_action, curr_action);
         return result;
     }
 

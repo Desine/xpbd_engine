@@ -4,8 +4,18 @@ load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_python//python:pip.bzl", "compile_pip_requirements")
 load("@pip//:requirements.bzl", "requirement", "all_requirements")
 
+CPP_OPTS = [
+    "-std=c++26",
+    "-fopenmp",
+    "-O3",
+    "-march=native",
+    "-ffast-math",
+]
 
-CPP_OPTS = ["-std=c++26","-fopenmp"]
+CPP_LINKOPTS = [
+    "-fopenmp",
+]
+
 
 cc_library(
     name = "sfml",
@@ -108,16 +118,10 @@ pybind_extension(
         "rl/**/*.hpp",
     ]),
     deps = [":xpbd"],
-    copts = ["-std=c++26"],
+    copts = CPP_OPTS,
+    linkopts = CPP_LINKOPTS,
 )
 
-py_binary(
-    name = "test_env",
-    srcs = ["rl/test_env.py"],
-    data = [":xpbd_env"],
-    imports = [".", "rl"],
-    deps = all_requirements,
-)
 
 
 compile_pip_requirements(
@@ -125,6 +129,7 @@ compile_pip_requirements(
     src = "rl/requirements.txt",
     requirements_txt = "rl/requirements_lock.txt",
 )
+
 
 
 py_binary(
@@ -135,7 +140,12 @@ py_binary(
     imports = [".", "rl"],
     legacy_create_init = 0,
     deps = all_requirements,
+    env = {
+        "OMP_WAIT_POLICY": "PASSIVE",
+        "OMP_NUM_THREADS": "6",
+    },
 )
+
 
 py_binary(
     name = "watch",

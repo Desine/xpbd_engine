@@ -142,7 +142,7 @@ if __name__ == "__main__":
             clip_range=0.2,
             ent_coef=0.01,
             policy_kwargs=dict(
-                log_std_init=0.2,
+                log_std_init=-0.2,
                 net_arch=dict(pi=[256, 256], vf=[256, 256]),
             ),
         )

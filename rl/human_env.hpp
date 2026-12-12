@@ -59,6 +59,8 @@ public:
         prev_action.resize(action_dimension, 0.0f);
     }
 
+    size_t observation_dimension = 48;
+
     float target_speed = 0.0f;
     const float target_speed_min = -1.0f;
     const float target_speed_max = 3.0f;
@@ -122,37 +124,18 @@ public:
         target_height = glm::mix(target_height_min, target_height_max, (ax_height + 1.0f) * 0.5f);
     }
 
-    float get_lowest() const
-    {
-        float lowest = std::numeric_limits<float>::max();
-        if (!entity) return lowest;
-
-        for (auto &id : entity->particles_ids)
-            if (auto *p = world.scene.particle_storage.get(id))
-                if (p->pos.y < lowest) lowest = p->pos.y;
-        return lowest;
-    }
-    float get_highest() const
-    {
-        float heighest = std::numeric_limits<float>::min();
-        if (!entity) return heighest;
-
-        for (auto &id : entity->particles_ids)
-            if (auto *p = world.scene.particle_storage.get(id))
-                if (p->pos.y > heighest) heighest = p->pos.y;
-        return heighest;
-    }
     float get_height() const
     {
-        return get_highest() - get_lowest();
+        if (!entity) return 0;
+
+        float foot_y = std::min({ankle1->pos.y, ankle2->pos.y, toes1->pos.y, toes2->pos.y});
+        return shoulder->pos.y - foot_y;
     }
     float compute_reward(const HumanObservations &obs) override
     {
         if (entity == nullptr) return 0;
 
-        float foot_y = std::min({ankle1->pos.y, ankle2->pos.y, toes1->pos.y, toes2->pos.y});
-        float current_height = shoulder->pos.y - foot_y;
-        float height_err = current_height - target_height;
+        float height_err = get_height() - target_height;
         float height_reward = std::exp(-10 * height_err * height_err);
 
         float speed_err = obs.vel_x - target_speed;
@@ -164,7 +147,7 @@ public:
         float shake_penalty = -0.01f * action_diff / action_dimension;
 
         bool is_tilted = std::abs(obs.angle_spine) > glm::radians(60.0f);
-        float tilted_penalty = is_tilted ? 0.1f : 0;
+        float tilted_penalty = is_tilted ? -0.1f : 0;
 
         float head_touching_penalty = obs.head_touching ? -0.5 : 0;
 
@@ -240,49 +223,58 @@ public:
         return state;
     }
 
-    std::vector<float> flatten_observations(const HumanObservations &obs) const override
+    std::vector<float> flatten_observations(const HumanObservations &obs) override
     {
-        std::vector<float> observation = {
-            obs.vel_x,
-            obs.vel_y,
-            target_speed,
-            get_height(),
-            target_height,
-            obs.angle_spine,
-            obs.angle_pelvis1,
-            obs.angle_pelvis2,
-            obs.angle_knee1,
-            obs.angle_knee2,
-            obs.angle_toes1,
-            obs.angle_toes2,
-            obs.angle_shoulder1,
-            obs.angle_shoulder2,
-            obs.angle_elbow1,
-            obs.angle_elbow2,
-            obs.angle_spine - prev_obs.angle_spine,
-            obs.angle_pelvis1 - prev_obs.angle_pelvis1,
-            obs.angle_pelvis2 - prev_obs.angle_pelvis2,
-            obs.angle_knee1 - prev_obs.angle_knee1,
-            obs.angle_knee2 - prev_obs.angle_knee2,
-            obs.angle_toes1 - prev_obs.angle_toes1,
-            obs.angle_toes2 - prev_obs.angle_toes2,
-            obs.angle_shoulder1 - prev_obs.angle_shoulder1,
-            obs.angle_shoulder2 - prev_obs.angle_shoulder2,
-            obs.angle_elbow1 - prev_obs.angle_elbow1,
-            obs.angle_elbow2 - prev_obs.angle_elbow2,
-            obs.pelvis_touching ? 1.0f : 0.0f,
-            obs.shoulder_touching ? 1.0f : 0.0f,
-            obs.head_touching ? 1.0f : 0.0f,
-            obs.ankle_touching1 ? 1.0f : 0.0f,
-            obs.ankle_touching2 ? 1.0f : 0.0f,
-            obs.toes_touching1 ? 1.0f : 0.0f,
-            obs.toes_touching2 ? 1.0f : 0.0f,
-            obs.elbow_touching1 ? 1.0f : 0.0f,
-            obs.elbow_touching2 ? 1.0f : 0.0f,
-            obs.hand_touching1 ? 1.0f : 0.0f,
-            obs.hand_touching2 ? 1.0f : 0.0f,
-        };
-        observation.insert(observation.end(), curr_action.begin(), curr_action.end());
+        if (observation.size() == 0)
+        {
+            observation.resize(observation_dimension);
+            return observation;
+        }
+
+        size_t i = 0;
+        observation[i++] = obs.vel_x;
+        observation[i++] = obs.vel_y;
+        observation[i++] = target_speed;
+        observation[i++] = get_height();
+        observation[i++] = target_height;
+        observation[i++] = obs.angle_spine;
+        observation[i++] = obs.angle_pelvis1;
+        observation[i++] = obs.angle_pelvis2;
+        observation[i++] = obs.angle_knee1;
+        observation[i++] = obs.angle_knee2;
+        observation[i++] = obs.angle_toes1;
+        observation[i++] = obs.angle_toes2;
+        observation[i++] = obs.angle_shoulder1;
+        observation[i++] = obs.angle_shoulder2;
+        observation[i++] = obs.angle_elbow1;
+        observation[i++] = obs.angle_elbow2;
+
+        observation[i++] = obs.angle_spine - prev_obs.angle_spine;
+        observation[i++] = obs.angle_pelvis1 - prev_obs.angle_pelvis1;
+        observation[i++] = obs.angle_pelvis2 - prev_obs.angle_pelvis2;
+        observation[i++] = obs.angle_knee1 - prev_obs.angle_knee1;
+        observation[i++] = obs.angle_knee2 - prev_obs.angle_knee2;
+        observation[i++] = obs.angle_toes1 - prev_obs.angle_toes1;
+        observation[i++] = obs.angle_toes2 - prev_obs.angle_toes2;
+        observation[i++] = obs.angle_shoulder1 - prev_obs.angle_shoulder1;
+        observation[i++] = obs.angle_shoulder2 - prev_obs.angle_shoulder2;
+        observation[i++] = obs.angle_elbow1 - prev_obs.angle_elbow1;
+        observation[i++] = obs.angle_elbow2 - prev_obs.angle_elbow2;
+
+        observation[i++] = obs.pelvis_touching ? 1.0f : 0.0f;
+        observation[i++] = obs.shoulder_touching ? 1.0f : 0.0f;
+        observation[i++] = obs.head_touching ? 1.0f : 0.0f;
+        observation[i++] = obs.ankle_touching1 ? 1.0f : 0.0f;
+        observation[i++] = obs.ankle_touching2 ? 1.0f : 0.0f;
+        observation[i++] = obs.toes_touching1 ? 1.0f : 0.0f;
+        observation[i++] = obs.toes_touching2 ? 1.0f : 0.0f;
+        observation[i++] = obs.elbow_touching1 ? 1.0f : 0.0f;
+        observation[i++] = obs.elbow_touching2 ? 1.0f : 0.0f;
+        observation[i++] = obs.hand_touching1 ? 1.0f : 0.0f;
+        observation[i++] = obs.hand_touching2 ? 1.0f : 0.0f;
+
+        for (size_t a = 0; a < action_dimension; ++a)
+            observation[i++] = curr_action[a];
 
         return observation;
     }
@@ -312,6 +304,8 @@ public:
 
     StateTuple reset() override
     {
+        observation.resize(observation_dimension);
+
         tilted_since_step = 0;
 
         world.drag = 1;
