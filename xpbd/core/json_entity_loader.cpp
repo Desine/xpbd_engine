@@ -417,11 +417,11 @@ EntityId Scene::spawn_entity(
 
                     distance_constraint_id = add_distance_constraint(p1, p2, compliance, min_dist, max_dist);
                 }
-                else if (dc.contains("restDist"))
+                else if (dc.contains("dist"))
                 {
-                    const float restDist = dc.value("restDist", 0.0f);
+                    const float dist = dc.value("dist", 0.0f);
 
-                    distance_constraint_id = add_distance_constraint(p1, p2, compliance, restDist, restDist);
+                    distance_constraint_id = add_distance_constraint(p1, p2, compliance, dist, dist);
                 }
                 else
                 {
@@ -455,11 +455,11 @@ EntityId Scene::spawn_entity(
 
                     angle_constraint_id = add_angle_constraint(p1, p2, p3, p4, compliance, min_angle, max_angle);
                 }
-                else if (ac.contains("restAngle"))
+                else if (ac.contains("angle"))
                 {
-                    const float restAngle = glm::radians(ac.value("restAngle", 0.0f));
+                    const float angle = glm::radians(ac.value("angle", 0.0f));
 
-                    angle_constraint_id = add_angle_constraint(p1, p2, p3, p4, compliance, restAngle, restAngle);
+                    angle_constraint_id = add_angle_constraint(p1, p2, p3, p4, compliance, angle, angle);
                 }
                 else
                 {
@@ -485,11 +485,11 @@ EntityId Scene::spawn_entity(
 
                 VolumeConstraintId volume_constraint_id;
 
-                if (vc.contains("rest_pressure"))
+                if (vc.contains("pressure"))
                 {
-                    const float rest_pressure = vc.value("rest_pressure", 1.0f);
+                    const float pressure = vc.value("pressure", 1.0f);
 
-                    volume_constraint_id = add_volume_constraint(indices, compliance, rest_pressure);
+                    volume_constraint_id = add_volume_constraint(indices, compliance, pressure);
                 }
                 else
                 {

@@ -33,6 +33,7 @@ namespace xpbd
     struct EntityTag;
     struct ParticleTag;
     struct DistanceConstraintTag;
+    struct RailConstraintTag;
     struct AngleConstraintTag;
     struct VolumeConstraintTag;
     struct PointsColliderTag;
@@ -43,6 +44,7 @@ namespace xpbd
     using EntityId = Handle<EntityTag>;
     using ParticleId = Handle<ParticleTag>;
     using DistanceConstraintId = Handle<DistanceConstraintTag>;
+    using RailConstraintId = Handle<RailConstraintTag>;
     using AngleConstraintId = Handle<AngleConstraintTag>;
     using VolumeConstraintId = Handle<VolumeConstraintTag>;
     using PointsColliderId = Handle<PointsColliderTag>;

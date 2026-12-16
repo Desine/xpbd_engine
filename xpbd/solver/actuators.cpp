@@ -9,7 +9,7 @@
 
 namespace xpbd
 {
-bool get_angularData(
+bool get_angular_data(
     const ParticleStorage &p,
     ParticleId i1, ParticleId i2,
     ParticleId i3, ParticleId i4,
@@ -32,8 +32,8 @@ bool get_angularData(
     if (len1Sq < 1e-6f || len2Sq < 1e-6f)
         return false;
 
-    data.grad1 = Utils::perp_ccw_2d(dir1) / len1Sq;
-    data.grad2 = Utils::perp_ccw_2d(dir2) / len2Sq;
+    data.grad1 = Utils::perp_ccw(dir1) / len1Sq;
+    data.grad2 = Utils::perp_ccw(dir2) / len2Sq;
 
     data.invI1 =
         (p1->w + p2->w) *
@@ -65,7 +65,7 @@ void apply_angular_velocity_correction(
 {
     AngularData data;
 
-    if (!get_angularData(p, i1, i2, i3, i4, data))
+    if (!get_angular_data(p, i1, i2, i3, i4, data))
         return;
 
     Particle *p1 = p.get(i1);
@@ -107,7 +107,7 @@ void solve_angularMotor(
 {
     AngularData data;
 
-    if (!get_angularData(
+    if (!get_angular_data(
             p,
             motor.id1, motor.id2,
             motor.id3, motor.id4,
@@ -141,7 +141,7 @@ void solve_angularServo(
 {
     AngularData data;
 
-    if (!get_angularData(
+    if (!get_angular_data(
             p,
             servo.id1, servo.id2,
             servo.id3, servo.id4,

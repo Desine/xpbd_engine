@@ -5,7 +5,7 @@
 
 namespace xpbd
 {
-bool get_angularData(const ParticleStorage &p, ParticleId i1, ParticleId i2, ParticleId i3, ParticleId i4, AngularData &data);
+bool get_angular_data(const ParticleStorage &p, ParticleId i1, ParticleId i2, ParticleId i3, ParticleId i4, AngularData &data);
 void apply_angular_velocity_correction(ParticleStorage &p, ParticleId i1, ParticleId i2, ParticleId i3, ParticleId i4, float deltaL);
 void apply_torque(ParticleStorage &p, ParticleId i1, ParticleId i2, ParticleId i3, ParticleId i4, float torque, float dt);
 void solve_angularMotor(ParticleStorage &p, const AngularMotor &motor, float dt);

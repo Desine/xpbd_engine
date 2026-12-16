@@ -2,6 +2,7 @@
 
 #include "../solver/particle.hpp"
 #include "../solver/distance_constraints.hpp"
+#include "../solver/rail_constraints.hpp"
 #include "../solver/angle_constraints.hpp"
 #include "../solver/volume_constraints.hpp"
 #include "../solver/actuators.hpp"
@@ -114,10 +115,12 @@ void World::step()
     {
         iterate(scene.particle_storage, dt, gravity, drag);
         reset_distance_constraints_lambdas(scene.distance_constraint_storage);
+        reset_rail_constraints_lambdas(scene.rail_constraint_storage);
         reset_angle_constraints_lambdas(scene.angle_constraint_storage);
         reset_volume_constraints_lambdas(scene.volume_constraint_storage);
 
         solve_distance_constraints(scene.particle_storage, scene.distance_constraint_storage, dt);
+        solve_rail_constraints(scene.particle_storage, scene.rail_constraint_storage, dt);
         solve_angle_constraints(scene.particle_storage, scene.angle_constraint_storage, dt);
         solve_volume_constraints(scene.particle_storage, scene.volume_constraint_storage, dt);
 
@@ -147,7 +150,7 @@ void World::step()
             cache.positions_size = n;
             cache.positions.resize(n);
             cache.edges.resize(n);
-            cache.edgesLen2.resize(n);
+            cache.edges_len2.resize(n);
             for (size_t j = 0; j < n; ++j)
             {
                 const auto *particle = scene.particle_storage.get(polygon->indices[j]);
@@ -157,7 +160,7 @@ void World::step()
             {
                 const glm::vec2 edge = cache.positions[j] - cache.positions[previous];
                 cache.edges[previous] = edge;
-                cache.edgesLen2[previous] = glm::dot(edge, edge);
+                cache.edges_len2[previous] = glm::dot(edge, edge);
             }
         }
 

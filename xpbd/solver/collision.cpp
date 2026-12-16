@@ -107,7 +107,7 @@ void add_point_edge_collision_constraints(
 
     const auto &polygon_positions = collision.cache.positions;
     const auto &edges = collision.cache.edges;
-    const auto &edges_len2 = collision.cache.edgesLen2;
+    const auto &edges_len2 = collision.cache.edges_len2;
     const size_t n = collision.cache.positions_size;
 
     if (n == 0 || collision.polygon.size() < n || collision.points.empty())
@@ -224,7 +224,7 @@ void solve_point_edge_collision_constraints(
         E1 += we1 * delta_lambda_n * grad_e1;
 
         // Static friction
-        const glm::vec2 tangent = Utils::perp_ccw_2d(c.n);
+        const glm::vec2 tangent = Utils::perp_ccw(c.n);
         const glm::vec2 dp = P - Pprev;
         const glm::vec2 de0 = E0 - E0prev;
         const glm::vec2 de1 = E1 - E1prev;

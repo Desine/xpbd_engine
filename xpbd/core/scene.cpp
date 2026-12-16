@@ -217,6 +217,36 @@ bool Scene::remove_distance_constraint(DistanceConstraintId id)
     return distance_constraint_storage.remove(id);
 }
 
+RailConstraintId Scene::add_rail_constraint(
+    ParticleId point_id,
+    ParticleId edge1_id,
+    ParticleId edge2_id,
+    float compliance_along,
+    float compliance_perp,
+    bool clamped,
+    float end_offset)
+{
+    if (!particle_storage.contains(point_id) ||
+        !particle_storage.contains(edge1_id) ||
+        !particle_storage.contains(edge2_id))
+        return {};
+
+    RailConstraint rc{};
+    rc.point_id = point_id;
+    rc.edge1_id = edge1_id;
+    rc.edge2_id = edge2_id;
+    rc.clamped = clamped;
+    rc.end_offset = end_offset;
+    rc.compliance_along = compliance_along;
+    rc.compliance_perp = compliance_perp;
+    return rail_constraint_storage.create(std::move(rc));
+}
+
+bool Scene::remove_rail_constraint(RailConstraintId id)
+{
+    return rail_constraint_storage.remove(id);
+}
+
 AngleConstraintId Scene::add_angle_constraint(
     ParticleId id1,
     ParticleId id2,
@@ -498,7 +528,7 @@ float Scene::get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::Parti
 }
 float Scene::get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2) const
 {
-    glm::vec2 v = get_pos(p1) - get_pos(p2);
+    glm::vec2 v = get_pos(p2) - get_pos(p1);
     return Utils::relative_angle_rad(glm::vec2(0.0f, 1.0f), v);
 }
 

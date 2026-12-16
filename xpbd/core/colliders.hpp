@@ -22,7 +22,7 @@ struct PolygonCache
     std::vector<glm::vec2> positions;
     size_t positions_size;
     std::vector<glm::vec2> edges;
-    std::vector<float> edgesLen2;
+    std::vector<float> edges_len2;
 };
 struct PointsPolygonCollision
 {
@@ -45,13 +45,13 @@ struct PointEdgeCollisionConstraints
     Particle *point = nullptr;
     Particle *edge1 = nullptr;
     Particle *edge2 = nullptr;
-    float static_friction = 0;
-    float kinetic_friction = 0;
-    float compliance = 0;
-    float lambdaN = 0;
-    float lambda_t = 0;
-    float t = 0;
-    glm::vec2 n{0, 0};
-    float w = 0;
+    float static_friction = 0.0f;
+    float kinetic_friction = 0.0f;
+    float compliance = 0.0f;
+    float lambdaN = 0.0f;
+    float lambda_t = 0.0f;
+    float t = 0.0f;
+    glm::vec2 n{0.0f, 0.0f};
+    float w = 0.0f;
 };
 } // namespace xpbd

@@ -4,15 +4,16 @@
 
 namespace Utils
 {
+
 inline float cross(const glm::vec2 &a, const glm::vec2 &b)
 {
     return a.x * b.y - a.y * b.x;
 }
-inline glm::vec2 perp_cw_2d(const glm::vec2 &v)
+inline glm::vec2 perp_cw(const glm::vec2 &v)
 {
     return glm::vec2(v.y, -v.x);
 }
-inline glm::vec2 perp_ccw_2d(const glm::vec2 &v)
+inline glm::vec2 perp_ccw(const glm::vec2 &v)
 {
     return glm::vec2(-v.y, v.x);
 }
@@ -20,25 +21,29 @@ inline float relative_angle_rad(glm::vec2 v1, glm::vec2 v2)
 {
     return std::atan2(cross(v1, v2), glm::dot(v1, v2));
 }
-inline float oriented_angle_2d(const glm::vec2 &a, const glm::vec2 &b)
+inline float oriented_angle(const glm::vec2 &a, const glm::vec2 &b)
 {
     float angle = glm::acos(glm::clamp(glm::dot(glm::normalize(a), glm::normalize(b)), -1.0f, 1.0f));
     return (cross(a, b) < 0.0f) ? -angle : angle;
 }
 inline float signed_angle_diff(float a, float b)
-    {
-        float d = a - b;
-        if (d > M_PI)
-            d -= glm::two_pi<float>();
-        else if (d < -M_PI)
-            d += glm::two_pi<float>();
-        return d;
-    };
-inline glm::mat2 rotation_matrix_from_angle_2d(float angle)
 {
-    float c = cos(angle);
-    float s = sin(angle);
+    float d = a - b;
+    if (d > M_PI)
+        d -= glm::two_pi<float>();
+    else if (d < -M_PI)
+        d += glm::two_pi<float>();
+    return d;
+};
+inline glm::mat2 rotation_matrix_rad(float angle_rad)
+{
+    float c = glm::cos(angle_rad);
+    float s = glm::sin(angle_rad);
     return glm::mat2(c, -s, s, c);
+}
+inline glm::mat2 rotation_matrix_deg(float angle_deg)
+{
+    return rotation_matrix_rad(glm::radians(angle_deg));
 }
 
 inline bool point_in_polygon(

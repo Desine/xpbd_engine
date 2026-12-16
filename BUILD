@@ -10,12 +10,13 @@ CPP_OPTS = [
     "-O3",
     "-march=native",
     "-ffast-math",
+    "-DNDEBUG",
 ]
+
 
 CPP_LINKOPTS = [
     "-fopenmp",
 ]
-
 
 cc_library(
     name = "sfml",
@@ -59,9 +60,7 @@ cc_library(
         "@tracy_src//:tracy",
     ],
     copts = CPP_OPTS,
-    linkopts = [
-        "-fopenmp",
-    ],
+    linkopts = CPP_LINKOPTS,
     visibility = ["//visibility:public"],
 )
 
@@ -111,6 +110,8 @@ cc_test(
     copts = ["-std=c++26"],
 )
 
+
+
 pybind_extension(
     name = "xpbd_env",
     srcs = glob([
@@ -123,14 +124,11 @@ pybind_extension(
 )
 
 
-
 compile_pip_requirements(
     name = "requirements",
     src = "rl/requirements.txt",
     requirements_txt = "rl/requirements_lock.txt",
 )
-
-
 
 py_binary(
     name = "training",
@@ -140,10 +138,6 @@ py_binary(
     imports = [".", "rl"],
     legacy_create_init = 0,
     deps = all_requirements,
-    env = {
-        "OMP_WAIT_POLICY": "PASSIVE",
-        "OMP_NUM_THREADS": "6",
-    },
 )
 
 

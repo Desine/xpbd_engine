@@ -3,11 +3,13 @@ import shutil
 import sys
 import glob
 from pathlib import Path
-from gym_wrapper import XpbdGym
+from gym_wrapper import XpbdVecEnv
 from stable_baselines3 import PPO
 from stable_baselines3.common.env_util import make_vec_env
-from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
+from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize, VecMonitor
 from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
+import xpbd_env
+import torch.nn as nn
 
 
 RL_DIR = Path(__file__).resolve().parent
@@ -22,20 +24,23 @@ if "BUILD_WORKSPACE_DIRECTORY" in os.environ:
 
 
 class EnvStepsLoggerCallback(BaseCallback):
+    def _get_action_sum(self) -> int:
+        return self.num_timesteps // self.training_env.num_envs
+
     def _sync_steps(self) -> None:
-        per_env_physics_steps = self.num_timesteps // self.training_env.num_envs
-        self.training_env.env_method("set_env_step", per_env_physics_steps)
+        self.training_env.env_method("set_action_sum", self._get_action_sum())
 
     def _on_training_start(self) -> None:
+        self.steps_per_action = self.training_env.env_method("get_steps_per_action")[0]
         self._sync_steps()
 
     def _on_step(self) -> bool:
         return True
 
     def _on_rollout_end(self) -> None:
-        env_steps = self.num_timesteps // self.training_env.num_envs
-        self.logger.record("time/env_steps", env_steps)
+        self.logger.record("time/action_sum", self._get_action_sum())
         self._sync_steps()
+
 
 
 if "--new" in sys.argv:
@@ -67,11 +72,18 @@ if __name__ == "__main__":
     os.makedirs("rl/models", exist_ok=True)
     os.makedirs("rl/logs", exist_ok=True)
 
-    N_ENVS = 20
+    N_ENVS = 32
     STATS_PATH = "rl/models/vec_normalize.pkl"
     SAVE_FREQ = max(100_000 // N_ENVS, 1)
 
-    raw_env = make_vec_env(XpbdGym, n_envs=N_ENVS, vec_env_cls=SubprocVecEnv)
+    # raw_env = make_vec_env(XpbdGym, n_envs=N_ENVS, vec_env_cls=SubprocVecEnv)
+
+    raw_env = XpbdVecEnv(num_envs=N_ENVS, env_cls=xpbd_env.VecHumanEnv)
+    # Или для новой модели:
+    # raw_env = XpbdVecEnv(num_envs=N_ENVS, env_cls=xpbd_env.VecDogEnv)
+    
+    raw_env = VecMonitor(raw_env)
+
 
     checkpoints = sorted(glob.glob("rl/models/*.zip"), key=os.path.getmtime)
 
@@ -93,9 +105,9 @@ if __name__ == "__main__":
             tensorboard_log="rl/logs/",
             custom_objects={
                 "learning_rate": 1e-4,
-                "ent_coef": 0.01,
-                "n_steps": 512,
-                "batch_size": 512,
+                "ent_coef": 0.001,
+                "n_steps": 1024,
+                "batch_size": 4096,
                 "gamma": gamma,
                 "gae_lambda": 0.95,
                 "clip_range": 0.2,
@@ -133,18 +145,20 @@ if __name__ == "__main__":
             verbose=1,
             device="cpu",
             tensorboard_log="rl/logs/",
-            n_steps=2048,
+            n_steps=512,
             batch_size=1024,
             n_epochs=10,
-            learning_rate=3e-4, #linear_schedule(3e-4),
+            learning_rate=3e-4,#linear_schedule(3e-4),
             gamma=gamma,
             gae_lambda=0.95,
             clip_range=0.2,
-            ent_coef=0.01,
+            ent_coef=0.003,
+            max_grad_norm=0.5,
             policy_kwargs=dict(
-                log_std_init=-0.2,
+                activation_fn=nn.SiLU,
+                log_std_init=0.0,
                 net_arch=dict(pi=[256, 256], vf=[256, 256]),
-            ),
+            )
         )
 
         reset_timesteps = True
@@ -165,7 +179,7 @@ if __name__ == "__main__":
 
     try:
         model.learn(
-            total_timesteps=1_000_000 if checkpoints else 5_000_000,
+            total_timesteps=10_000_000 if checkpoints else 10_000_000,
             callback=callbacks,
             reset_num_timesteps=reset_timesteps,
         )

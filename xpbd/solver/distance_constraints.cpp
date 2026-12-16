@@ -51,14 +51,14 @@ void solve_distance_constraint(
 
     glm::vec2 grad = delta / len;
 
-    float alphaTilde = dc.compliance / (dt * dt);
-    float denom = w1 + w2 + alphaTilde;
+    float alpha_tilde = dc.compliance / (dt * dt);
+    float denom = w1 + w2 + alpha_tilde;
 
     if (denom < 1e-6f)
         return;
 
     float deltaLambda =
-        (-C - alphaTilde * dc.lambda) / denom;
+        (-C - alpha_tilde * dc.lambda) / denom;
 
     dc.lambda += deltaLambda;
 
@@ -66,13 +66,6 @@ void solve_distance_constraint(
 
     p1 += w1 * correction;
     p2 -= w2 * correction;
-}
-
-void apply_distance_constraints_damping(
-    ParticleStorage &p,
-    DistanceConstraintStorage &dc,
-    float dt)
-{
 }
 
 void reset_distance_constraints_lambdas(

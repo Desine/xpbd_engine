@@ -14,6 +14,7 @@ namespace xpbd
     using ParticleStorage = DenseStorage<Particle, ParticleTag>;
 
     using DistanceConstraintStorage = DenseStorage<DistanceConstraint, DistanceConstraintTag>;
+    using RailConstraintStorage = DenseStorage<RailConstraint, RailConstraintTag>;
     using AngleConstraintStorage = DenseStorage<AngleConstraint, AngleConstraintTag>;
     using VolumeConstraintStorage = DenseStorage<VolumeConstraint, VolumeConstraintTag>;
 

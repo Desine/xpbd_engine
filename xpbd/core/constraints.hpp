@@ -12,10 +12,19 @@ namespace xpbd
         ParticleId id2;
         float min_dist;
         float max_dist;
-        float compressionDamping;
-        float extensionDamping;
         float compliance;
         float lambda = 0.0f;
+    };
+    struct RailConstraint
+    {
+        ParticleId point_id;
+        ParticleId edge1_id, edge2_id;
+        bool clamped;
+        float end_offset;
+        float compliance_along;
+        float compliance_perp;
+        float lambda_along = 0.0f;
+        float lambda_perp = 0.0f;
     };
     struct AngleConstraint
     {

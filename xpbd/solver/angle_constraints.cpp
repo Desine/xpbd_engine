@@ -34,10 +34,10 @@ void solve_angle_constraint(
     glm::vec2 dir1 = particle2->pos - particle1->pos;
     glm::vec2 dir2 = particle4->pos - particle3->pos;
 
-    float len1Sq = glm::dot(dir1, dir1);
-    float len2Sq = glm::dot(dir2, dir2);
+    float len1_sq = glm::dot(dir1, dir1);
+    float len2_sq = glm::dot(dir2, dir2);
 
-    if (len1Sq < 1e-6f || len2Sq < 1e-6f)
+    if (len1_sq < 1e-6f || len2_sq < 1e-6f)
         return;
 
     constexpr float TWO_PI = M_PI * 2.0f;
@@ -79,8 +79,8 @@ void solve_angle_constraint(
     else
         C = diffMax;
 
-    glm::vec2 grad1 = Utils::perp_ccw_2d(dir1) / len1Sq;
-    glm::vec2 grad2 = Utils::perp_ccw_2d(dir2) / len2Sq;
+    glm::vec2 grad1 = Utils::perp_ccw(dir1) / len1_sq;
+    glm::vec2 grad2 = Utils::perp_ccw(dir2) / len2_sq;
 
     float w1 = particle1->w;
     float w2 = particle2->w;
@@ -97,15 +97,15 @@ void solve_angle_constraint(
     if (denom < 1e-6f)
         return;
 
-    float deltaLambda =
+    float delta_lambda =
         (-C - alphaTilde * ac.lambda) / denom;
 
-    ac.lambda += deltaLambda;
+    ac.lambda += delta_lambda;
 
-    particle1->pos += w1 * grad1 * deltaLambda;
-    particle2->pos -= w2 * grad1 * deltaLambda;
-    particle3->pos -= w3 * grad2 * deltaLambda;
-    particle4->pos += w4 * grad2 * deltaLambda;
+    particle1->pos += w1 * grad1 * delta_lambda;
+    particle2->pos -= w2 * grad1 * delta_lambda;
+    particle3->pos -= w3 * grad2 * delta_lambda;
+    particle4->pos += w4 * grad2 * delta_lambda;
 }
 
 void reset_angle_constraints_lambdas(
