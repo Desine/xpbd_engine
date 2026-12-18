@@ -10,17 +10,21 @@
 
 namespace xpbd
 {
-void generate_collider_points_aabbs(
+
+namespace
+{
+template <typename ColliderStorage>
+void generate_collider_aabbs(
     std::vector<AABB> &out,
-    const ParticleStorage &p,
-    const PointsColliderStorage &points_collider)
+    const ParticleStorage &particle_storage,
+    const ColliderStorage &collider_storage)
 {
     out.clear();
-    out.reserve(points_collider.size());
+    out.reserve(collider_storage.size());
 
-    for (size_t i = 0; i < points_collider.size(); ++i)
+    for (size_t i = 0; i < collider_storage.size(); ++i)
     {
-        const PointsCollider *c = points_collider.at(i);
+        const PointsCollider *c = collider_storage.at(i);
         if (!c)
             continue;
 
@@ -34,68 +38,37 @@ void generate_collider_points_aabbs(
 
         for (ParticleId id : c->indices)
         {
-            const Particle *particle = p.get(id);
+            const Particle *particle = particle_storage.get(id);
             if (!particle)
                 continue;
 
             const glm::vec2 &pos = particle->pos;
 
-            if (pos.x < current.l)
-                current.l = pos.x;
-            if (pos.x > current.r)
-                current.r = pos.x;
-            if (pos.y < current.b)
-                current.b = pos.y;
-            if (pos.y > current.t)
-                current.t = pos.y;
+            current.l = std::min(current.l, pos.x);
+            current.r = std::max(current.r, pos.x);
+            current.b = std::min(current.b, pos.y);
+            current.t = std::max(current.t, pos.y);
         }
 
         out.emplace_back(current);
     }
 }
+} // namespace
 
-void generate_collider_points_aabbs(
+void generate_polygon_collider_aabbs(
     std::vector<AABB> &out,
-    const ParticleStorage &p,
-    const PolygonColliderStorage &polygon_collider)
+    const ParticleStorage &particle_storage,
+    const PolygonColliderStorage &polygon_collider_storage)
 {
-    out.clear();
-    out.reserve(polygon_collider.size());
+    generate_collider_aabbs(out, particle_storage, polygon_collider_storage);
+}
 
-    for (size_t i = 0; i < polygon_collider.size(); ++i)
-    {
-        const PointsCollider *c = polygon_collider.at(i);
-        if (!c)
-            continue;
-
-        AABB current;
-        current.l = std::numeric_limits<float>::max();
-        current.r = -std::numeric_limits<float>::max();
-        current.b = std::numeric_limits<float>::max();
-        current.t = -std::numeric_limits<float>::max();
-        current.layer = c->layer;
-        current.mask = c->mask;
-
-        for (ParticleId id : c->indices)
-        {
-            const Particle *particle = p.get(id);
-            if (!particle)
-                continue;
-
-            const glm::vec2 &pos = particle->pos;
-
-            if (pos.x < current.l)
-                current.l = pos.x;
-            if (pos.x > current.r)
-                current.r = pos.x;
-            if (pos.y < current.b)
-                current.b = pos.y;
-            if (pos.y > current.t)
-                current.t = pos.y;
-        }
-
-        out.emplace_back(current);
-    }
+void generate_points_collider_aabbs(
+    std::vector<AABB> &out,
+    const ParticleStorage &particle_storage,
+    const PointsColliderStorage &points_collider_storage)
+{
+    generate_collider_aabbs(out, particle_storage, points_collider_storage);
 }
 
 void add_point_edge_collision_constraints(

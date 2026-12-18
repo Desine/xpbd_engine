@@ -35,19 +35,19 @@ function M.build(e)
         local prev = hull[((i - 2) % #hull) + 1]
         local next = hull[(i % #hull) + 1]
         e:add_distance_constraint(hull[i], next, 0.0)
-        e:add_angle_constraint(prev, hull[i], hull[i], next, 0.000003)
+        e:add_angle_constraint(prev, hull[i], hull[i], next, 0.000001)
     end
 
     e:add_distance_constraint(br, hl, 0.0)
-    e:add_distance_constraint(bl, hr, 0.0)
+    e:add_distance_constraint(bl, hr, 0.0)  
     e:add_angle_constraint(br, bl, br, hl, 0.0, -8.0, 5.0)
     e:add_angle_constraint(bl, br, bl, hr, 0.0, -5.0, 8.0)
 
-    e:add_polygon_collider(hull, 0.1, 0.3, 0.000001, 1, 1)
+    e:add_polygon_collider(hull, 0.1, 0.3, 0.0000001, 1, 1)
     e:add_points_collider({
         hl,
         hr
-    }, 0.1, 0.3, 0.000001, 2, 1)
+    }, 0.1, 0.3, 0.0, 2, 1)
 
     e:add_angular_servo(br, bl, br, hl, v.target_angle, v.kp, v.kd, v.max_torque)
     e:add_angular_servo(bl, br, bl, hr, -v.target_angle, v.kp, v.kd, v.max_torque)

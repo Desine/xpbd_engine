@@ -123,9 +123,9 @@ void World::step()
         solve_rail_constraints(scene.particle_storage, scene.rail_constraint_storage, dt);
         solve_angle_constraints(scene.particle_storage, scene.angle_constraint_storage, dt);
         solve_volume_constraints(scene.particle_storage, scene.volume_constraint_storage, dt);
-
-        generate_collider_points_aabbs(polygon_colliders_aabbs, scene.particle_storage, scene.polygon_collider_storage);
-        generate_collider_points_aabbs(points_colliders_aabbs, scene.particle_storage, scene.points_collider_storage);
+        
+        generate_polygon_collider_aabbs(polygon_colliders_aabbs, scene.particle_storage, scene.polygon_collider_storage);
+        generate_points_collider_aabbs(points_colliders_aabbs, scene.particle_storage, scene.points_collider_storage);
 
         const size_t polygon_count = scene.polygon_collider_storage.size();
         const size_t pointsCount = scene.points_collider_storage.size();
