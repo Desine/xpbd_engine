@@ -127,7 +127,7 @@ int main()
 {
     xpbd::World world;
     world.enqueue_command(xpbd::init_command());
-    world.enqueue_command(xpbd::spawn_from_json_command("ground", {0, -10}));
+    world.enqueue_command(xpbd::spawn_from_json_command("ground", {0, -3}));
     bool paused = world.update_state == xpbd::World::UpdateState::Paused;
     
     int draw_thickness = 10;
@@ -236,7 +236,7 @@ int main()
                 if (keyReleased->code == sf::Keyboard::Key::R)
                 {
                     world.enqueue_command(xpbd::init_command());
-                    world.enqueue_command(xpbd::spawn_from_json_command("ground", {0, -10}));
+                    world.enqueue_command(xpbd::spawn_from_json_command("ground", {0, -3}));
                 }
                 // pause / resume
                 if (keyReleased->code == sf::Keyboard::Key::Space)

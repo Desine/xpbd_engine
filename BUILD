@@ -13,7 +13,6 @@ CPP_OPTS = [
     "-DNDEBUG",
 ]
 
-
 CPP_LINKOPTS = [
     "-fopenmp",
 ]
@@ -38,6 +37,7 @@ cc_library(
     ], allow_empty = True),
     visibility = ["//visibility:public"],
 )
+
 cc_library(
     name = "xpbd",
     hdrs = glob(
@@ -55,9 +55,10 @@ cc_library(
         allow_empty = True
     ),
     deps = [
-        "@glm_src//:glm",
+        "@glm",
         "@nlohmann_json//:json",
         "@tracy_src//:tracy",
+        "@sol_src//:sol",
     ],
     copts = CPP_OPTS,
     linkopts = CPP_LINKOPTS,
@@ -79,11 +80,12 @@ cc_binary(
     deps = [
         ":sfml",
         ":xpbd",
-        "@glm_src//:glm",
+        "@glm",
         "@imgui_src//:imgui",
         "@imgui_sfml_src//:imgui_sfml",
         "@tracy_src//:tracy",
         "@nlohmann_json//:json",
+        "@sol_src//:sol",
     ],
     copts = CPP_OPTS,
     linkopts = [
@@ -100,7 +102,7 @@ cc_binary(
         "-lpthread",
         "-ldl",
     ],
-    data = glob(["assets/entities/*.entity"]),
+    data = glob(["assets/entities/*.lua"]),
 )
 
 cc_test(
@@ -145,7 +147,7 @@ py_binary(
     name = "watch",
     srcs = glob(["rl/**/*.py"]),
     main = "rl/watch.py",
-    data = ["//:xpbd_env",] + glob(["assets/entities/*.entity",]),
+    data = ["//:xpbd_env",] + glob(["assets/entities/*.lua",]),
     imports = [".", "rl"],
     legacy_create_init = 0,
     deps = all_requirements,
@@ -156,7 +158,7 @@ py_binary(
     srcs = glob(["rl/**/*.py"]),
     main = "rl/viewer.py",
     data = ["//:xpbd_env",] + glob([
-        "assets/entities/*.entity",
+        "assets/entities/*.lua",
         "assets/animations/**/*.json",
         ]),
     imports = [".", "rl"],

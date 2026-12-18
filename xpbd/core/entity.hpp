@@ -16,6 +16,7 @@ namespace xpbd
         std::vector<ParticleId> particles_ids;
 
         std::vector<DistanceConstraintId> distance_constraint_ids;
+        std::vector<RailConstraintId> rail_constraint_ids;
         std::vector<AngleConstraintId> angle_constraint_ids;
         std::vector<VolumeConstraintId> volume_constraint_ids;
 

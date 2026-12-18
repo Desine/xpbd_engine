@@ -1,22 +1,10 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("@rules_foreign_cc//foreign_cc:defs.bzl", "cmake")
 
 config_setting(
     name = "tracy_enabled",
     values = {"define": "tracy_enable=true"},
 )
 
-
-cc_library(
-    name = "glm",
-    hdrs = glob([
-        "glm/**/*.hpp",
-        "glm/**/*.inl",
-        "glm/**/*.h",
-    ], allow_empty = True),
-    includes = ["."],
-    visibility = ["//visibility:public"],
-)
 
 cc_library(
     name = "imgui",
@@ -51,11 +39,16 @@ cc_library(
 )
 
 cc_library(
-    name = "json",
-    hdrs = ["single_include/nlohmann/json.hpp"],
-    strip_include_prefix = "single_include/",
+    name = "sol",
+    hdrs = glob([
+        "include/**/*.hpp",
+        "include/**/*.h",
+    ], allow_empty = True),
+    strip_include_prefix = "include/",
+    deps = ["@lua"],
     visibility = ["//visibility:public"],
 )
+
 
 cc_library(
     name = "tracy",

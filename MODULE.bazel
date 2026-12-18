@@ -3,8 +3,14 @@ module(name = "xpbd_engine", version = "0.1.0")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.28")
 bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
+
+bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.3")
+bazel_dep(name = "glm", version = "1.0.3.bcr.1")
+
 bazel_dep(name = "rules_python", version = "2.2.0")
 bazel_dep(name = "pybind11_bazel", version = "3.0.3")
+bazel_dep(name = "lua", version = "5.4.6.bcr.1")
+
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.toolchain(python_version = "3.12", is_default = True)
@@ -24,12 +30,6 @@ use_repo(pip, "pip")
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
 http_archive(
-    name = "glm_src",
-    urls = ["https://github.com/g-truc/glm/archive/6f14f4792a0cde5d0cf2c910506724d61cb95834.tar.gz"],
-    strip_prefix = "glm-6f14f4792a0cde5d0cf2c910506724d61cb95834",
-    build_file = "//:libraries.BUILD",
-)
-http_archive(
     name = "imgui_src",
     urls = ["https://github.com/ocornut/imgui/archive/f5befd2d29e66809cd1110a152e375a7f1981f06.tar.gz"],
     strip_prefix = "imgui-f5befd2d29e66809cd1110a152e375a7f1981f06",
@@ -42,11 +42,10 @@ http_archive(
     build_file = "//:libraries.BUILD",
 )
 http_archive(
-    name = "nlohmann_json",
-    urls = ["https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz"],
-    strip_prefix = "json",
+    name = "sol_src",
+    urls = ["https://github.com/ThePhD/sol2/archive/9190880c593dfb018ccf5cc9729ab87739709862.tar.gz"],
+    strip_prefix = "sol2-9190880c593dfb018ccf5cc9729ab87739709862",
     build_file = "//:libraries.BUILD",
-    sha256 = "42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa",
 )
 http_archive(
     name = "tracy_src",

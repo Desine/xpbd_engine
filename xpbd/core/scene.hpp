@@ -3,6 +3,7 @@
 #include "storage/handles.hpp"
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 
 namespace xpbd
