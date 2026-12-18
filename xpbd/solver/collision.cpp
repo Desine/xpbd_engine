@@ -99,36 +99,26 @@ void generate_collider_points_aabbs(
 }
 
 void add_point_edge_collision_constraints(
-    World &world,
+    ParticleStorage &particle_storage,
+    std::vector<PointEdgeCollisionConstraint> &out_pecc,
     const PointsPolygonCollision &collision)
 {
-    auto &pecc = world.pecc;
-    auto &particles = world.scene.particle_storage;
+    const auto &cache = collision.cache;
+    const size_t n = cache.positions_size;
 
-    const auto &polygon_positions = collision.cache.positions;
-    const auto &edges = collision.cache.edges;
-    const auto &edges_len2 = collision.cache.edges_len2;
-    const size_t n = collision.cache.positions_size;
-
-    if (n == 0 || collision.polygon.size() < n || collision.points.empty())
+    if (n == 0 || collision.points.empty())
         return;
 
-    std::vector<Particle *> polyParticles(n, nullptr);
-    for (size_t i = 0; i < n; ++i)
-    {
-        polyParticles[i] = particles.get(collision.polygon[i]);
-        if (!polyParticles[i])
-            return;
-    }
+    const auto &polygon_positions = cache.positions;
+    const auto &edges = cache.edges;
+    const auto &edges_len2 = cache.edges_len2;
+    const auto &poly_particles = cache.particles;
 
-    pecc.reserve(pecc.size() + collision.points.size());
+    out_pecc.reserve(out_pecc.size() + collision.points.size());
 
     for (ParticleId id : collision.points)
     {
-        Particle *particle = particles.get(id);
-        if (!particle)
-            continue;
-
+        Particle *particle = particle_storage.get(id);
         const glm::vec2 &point = particle->pos;
 
         if (!collision.intersection.contains_point(point))
@@ -138,15 +128,15 @@ void add_point_edge_collision_constraints(
             continue;
 
         float min_dist = std::numeric_limits<float>::max();
-        size_t nearestEdge = 0;
+        size_t nearest_edge = 0;
 
         for (size_t i = 0; i < n; ++i)
         {
             if (edges_len2[i] < 1e-12f)
                 continue;
 
-            const glm::vec2 toPoint = point - polygon_positions[i];
-            const float t = glm::clamp(glm::dot(toPoint, edges[i]) / edges_len2[i], 0.0f, 1.0f);
+            const glm::vec2 to_point = point - polygon_positions[i];
+            const float t = glm::clamp(glm::dot(to_point, edges[i]) / edges_len2[i], 0.0f, 1.0f);
             const glm::vec2 closest = polygon_positions[i] + edges[i] * t;
             const glm::vec2 diff = point - closest;
 
@@ -154,14 +144,14 @@ void add_point_edge_collision_constraints(
             if (dist < min_dist)
             {
                 min_dist = dist;
-                nearestEdge = i;
+                nearest_edge = i;
             }
         }
 
-        pecc.emplace_back(PointEdgeCollisionConstraint{
+        out_pecc.emplace_back(PointEdgeCollisionConstraint{
             particle,
-            polyParticles[nearestEdge],
-            polyParticles[(nearestEdge + 1) % n],
+            poly_particles[nearest_edge],
+            poly_particles[(nearest_edge + 1) % n],
             collision.static_friction,
             collision.kinetic_friction,
             collision.compliance,
@@ -170,9 +160,7 @@ void add_point_edge_collision_constraints(
     }
 }
 
-
 void solve_point_edge_collision_constraints(
-    ParticleStorage & /*p*/,
     std::vector<PointEdgeCollisionConstraint> &pecc,
     float dt)
 {
@@ -180,9 +168,6 @@ void solve_point_edge_collision_constraints(
 
     for (auto &c : pecc)
     {
-        if (!c.point || !c.edge1 || !c.edge2)
-            continue;
-
         glm::vec2 &P = c.point->pos;
         const glm::vec2 &Pprev = c.point->prev;
         glm::vec2 &E0 = c.edge1->pos;
@@ -247,8 +232,7 @@ void solve_point_edge_collision_constraints(
 }
 
 void apply_point_edge_collision_constraints_kinetic_friction(
-    ParticleStorage & /*p*/,
-    const std::vector<PointEdgeCollisionConstraint> &pecc,
+    std::vector<PointEdgeCollisionConstraint> &pecc,
     float dt)
 {
     const float inv_dt = 1.0f / dt;

@@ -19,11 +19,13 @@ struct PointsCollider
 };
 struct PolygonCache
 {
+    size_t positions_size = 0;
+    std::vector<Particle *> particles;
     std::vector<glm::vec2> positions;
-    size_t positions_size;
     std::vector<glm::vec2> edges;
     std::vector<float> edges_len2;
 };
+
 struct PointsPolygonCollision
 {
     const std::vector<ParticleId> &points;
