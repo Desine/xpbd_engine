@@ -33,8 +33,8 @@ void add_scene_to_draw(xpbd::Scene draw_scene, size_t times = 1)
         xpbd::DistanceConstraint *dc = draw_scene.distance_constraint_storage.at(i);
         if (!dc) continue;
 
-        xpbd::Particle *p1 = draw_scene.particle_storage.get(dc->p1_id);
-        xpbd::Particle *p2 = draw_scene.particle_storage.get(dc->p2_id);
+        xpbd::Particle *p1 = draw_scene.particle_storage.get(dc->id1);
+        xpbd::Particle *p2 = draw_scene.particle_storage.get(dc->id2);
         if (p1 && p1)
             for (size_t t = 0; t < times; ++t)
             {

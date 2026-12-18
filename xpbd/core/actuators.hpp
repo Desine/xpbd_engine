@@ -1,5 +1,4 @@
 #pragma once
-#include "particle.hpp"
 #include "storage/handles.hpp"
 
 #include "glm/glm.hpp"
@@ -16,31 +15,20 @@ namespace xpbd
         float angle_rad;
         float omega;
     };
-
     struct AngularMotor
     {
-        ParticleId p1_id, p2_id;
-        ParticleId p3_id, p4_id;
-        Particle* p1_ref = nullptr;
-        Particle* p2_ref = nullptr;
-        Particle* p3_ref = nullptr;
-        Particle* p4_ref = nullptr;
+        ParticleId id1, id2;
+        ParticleId id3, id4;
         float target_rpm;
         float max_torque;
     };
-
     struct AngularServo
     {
-        ParticleId p1_id, p2_id;
-        ParticleId p3_id, p4_id;
-        Particle* p1_ref = nullptr;
-        Particle* p2_ref = nullptr;
-        Particle* p3_ref = nullptr;
-        Particle* p4_ref = nullptr;
+        ParticleId id1, id2;
+        ParticleId id3, id4;
         float target_angle_rad;
         float kp;
         float kd;
         float max_torque;
     };
-
 } // namespace xpbd

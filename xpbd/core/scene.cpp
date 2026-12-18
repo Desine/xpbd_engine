@@ -82,7 +82,6 @@ ParticleId Scene::add_particle(
         vel,
         mass > 0.0f ? 1.0f / mass : 0.0f};
 
-    particle_references_dirty = true;
     return particle_storage.create(std::move(particle));
 }
 bool Scene::remove_particle(ParticleId id)
@@ -91,22 +90,21 @@ bool Scene::remove_particle(ParticleId id)
         return false;
 
     remove_matching(distance_constraint_storage, [id](const DistanceConstraint &c)
-                    { return c.p1_id == id || c.p2_id == id; });
+                    { return c.id1 == id || c.id2 == id; });
     remove_matching(angle_constraint_storage, [id](const AngleConstraint &c)
-                    { return c.p1_id == id || c.p2_id == id || c.p3_id == id || c.p4_id == id; });
+                    { return c.id1 == id || c.id2 == id || c.id3 == id || c.id4 == id; });
     remove_matching(volume_constraint_storage, [id](const VolumeConstraint &c)
-                    { return contains_particle(c.ids, id); });
+                    { return contains_particle(c.indices, id); });
 
     remove_particle_from_points_collider(id);
     remove_matching(polygon_collider_storage, [id](const PointsCollider &c)
                     { return contains_particle(c.indices, id); });
 
     remove_matching(angular_motor_storage, [id](const AngularMotor &m)
-                    { return m.p1_id == id || m.p2_id == id || m.p3_id == id || m.p4_id == id; });
+                    { return m.id1 == id || m.id2 == id || m.id3 == id || m.id4 == id; });
     remove_matching(angular_servo_storage, [id](const AngularServo &s)
-                    { return s.p1_id == id || s.p2_id == id || s.p3_id == id || s.p4_id == id; });
+                    { return s.id1 == id || s.id2 == id || s.id3 == id || s.id4 == id; });
 
-    particle_references_dirty = true;
     return particle_storage.remove(id);
 }
 
@@ -207,8 +205,8 @@ DistanceConstraintId Scene::add_distance_constraint(
         return {};
 
     DistanceConstraint dc{};
-    dc.p1_id = id1;
-    dc.p2_id = id2;
+    dc.id1 = id1;
+    dc.id2 = id2;
     dc.min_dist = min_dist;
     dc.max_dist = max_dist;
     dc.compliance = compliance;
@@ -234,7 +232,7 @@ RailConstraintId Scene::add_rail_constraint(
         return {};
 
     RailConstraint rc{};
-    rc.p_id = point_id;
+    rc.point_id = point_id;
     rc.edge1_id = edge1_id;
     rc.edge2_id = edge2_id;
     rc.clamped = clamped;
@@ -288,10 +286,10 @@ AngleConstraintId Scene::add_angle_constraint(
         return {};
 
     AngleConstraint ac{};
-    ac.p1_id = id1;
-    ac.p2_id = id2;
-    ac.p3_id = id3;
-    ac.p4_id = id4;
+    ac.id1 = id1;
+    ac.id2 = id2;
+    ac.id3 = id3;
+    ac.id4 = id4;
     ac.min_angle_rad = min_angle_rad;
     ac.max_angle_rad = max_angle_rad;
     ac.compliance = compliance;
@@ -307,22 +305,14 @@ VolumeConstraintId Scene::add_volume_constraint(
     float compliance,
     float rest_pressure)
 {
-    const size_t size = indices.size();
-    if (size < 3)
+    if (indices.size() < 3)
         return {};
 
-    std::vector<Particle *> refs;
-    refs.reserve(size);
-
     for (ParticleId id : indices)
-    {
-        if (auto *p = particle_storage.get(id))
-            refs.push_back(p);
-        else
+        if (!particle_storage.contains(id))
             return {};
-    }
 
-    float volume = polygon_area(refs);
+    float volume = polygon_area(particle_storage, indices);
 
     return add_volume_constraint(indices, compliance, rest_pressure, volume);
 }
@@ -340,7 +330,7 @@ VolumeConstraintId Scene::add_volume_constraint(
             return {};
 
     VolumeConstraint vc{};
-    vc.ids = indices;
+    vc.indices = indices;
     vc.volume = volume;
     vc.rest_pressure = rest_pressure;
     vc.compliance = compliance;
@@ -428,10 +418,10 @@ AngularMotorId Scene::add_angular_motor(
         return {};
 
     AngularMotor motor{};
-    motor.p1_id = id1;
-    motor.p2_id = id2;
-    motor.p3_id = id3;
-    motor.p4_id = id4;
+    motor.id1 = id1;
+    motor.id2 = id2;
+    motor.id3 = id3;
+    motor.id4 = id4;
     motor.target_rpm = target_rpm;
     motor.max_torque = max_torque;
     return angular_motor_storage.create(std::move(motor));
@@ -474,10 +464,10 @@ AngularServoId Scene::add_angular_servo(
         return {};
 
     AngularServo servo{};
-    servo.p1_id = id1;
-    servo.p2_id = id2;
-    servo.p3_id = id3;
-    servo.p4_id = id4;
+    servo.id1 = id1;
+    servo.id2 = id2;
+    servo.id3 = id3;
+    servo.id4 = id4;
     servo.target_angle_rad = target_angle;
     servo.kp = kp;
     servo.kd = kd;
@@ -521,59 +511,6 @@ void Scene::clear()
     angular_servo_storage.clear();
 }
 
-void Scene::update_particle_references()
-{
-    for (size_t i = 0; i < distance_constraint_storage.size(); i++)
-    {
-        auto &dc = *distance_constraint_storage.at(i);
-        dc.p1_ref = particle_storage.get(dc.p1_id);
-        dc.p2_ref = particle_storage.get(dc.p2_id);
-    }
-
-    for (size_t i = 0; i < rail_constraint_storage.size(); i++)
-    {
-        auto &rc = *rail_constraint_storage.at(i);
-        rc.p_ref = particle_storage.get(rc.p_id);
-        rc.edge1_ref = particle_storage.get(rc.edge1_id);
-        rc.edge2_ref = particle_storage.get(rc.edge2_id);
-    }
-
-    for (size_t i = 0; i < angle_constraint_storage.size(); i++)
-    {
-        auto &ac = *angle_constraint_storage.at(i);
-        ac.p1_ref = particle_storage.get(ac.p1_id);
-        ac.p2_ref = particle_storage.get(ac.p2_id);
-        ac.p3_ref = particle_storage.get(ac.p3_id);
-        ac.p4_ref = particle_storage.get(ac.p4_id);
-    }
-
-    for (size_t i = 0; i < volume_constraint_storage.size(); i++)
-    {
-        auto &vc = *volume_constraint_storage.at(i);
-        vc.refs.resize(vc.ids.size());
-        for (size_t j = 0; j < vc.ids.size(); j++)
-            vc.refs[j] = particle_storage.get(vc.ids[j]);
-    }
-
-    for (size_t i = 0; i < angular_motor_storage.size(); i++)
-    {
-        auto &am = *angular_motor_storage.at(i);
-        am.p1_ref = particle_storage.get(am.p1_id);
-        am.p2_ref = particle_storage.get(am.p2_id);
-        am.p3_ref = particle_storage.get(am.p3_id);
-        am.p4_ref = particle_storage.get(am.p4_id);
-    }
-
-    for (size_t i = 0; i < angular_servo_storage.size(); i++)
-    {
-        auto &as = *angular_servo_storage.at(i);
-        as.p1_ref = particle_storage.get(as.p1_id);
-        as.p2_ref = particle_storage.get(as.p2_id);
-        as.p3_ref = particle_storage.get(as.p3_id);
-        as.p4_ref = particle_storage.get(as.p4_id);
-    }
-}
-
 glm::vec2 Scene::get_pos(xpbd::ParticleId id) const
 {
     auto *p = particle_storage.get(id);
@@ -598,12 +535,12 @@ float Scene::get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2) const
 float Scene::get_angular_servo_angle_rad(xpbd::AngularServoId id) const
 {
     const auto *s = angular_servo_storage.get(id);
-    return get_angle_rad(s->p1_id, s->p2_id, s->p3_id, s->p4_id);
+    return get_angle_rad(s->id1, s->id2, s->id3, s->id4);
 }
 float Scene::get_angle_constraint_angle_rad(xpbd::AngleConstraintId id) const
 {
     const auto *c = angle_constraint_storage.get(id);
-    return get_angle_rad(c->p1_id, c->p2_id, c->p3_id, c->p4_id);
+    return get_angle_rad(c->id1, c->id2, c->id3, c->id4);
 }
 
 void Scene::print_branch(EntityId id, size_t depth)

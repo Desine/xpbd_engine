@@ -4,16 +4,16 @@
 
 namespace xpbd
 {
-void iterate(ParticleStorage &particle_storage, float dt, const glm::vec2 &gravity, float drag)
+void iterate(ParticleStorage &p, float dt, const glm::vec2 &gravity, float drag)
 {
     const glm::vec2 gravityStep = gravity * dt;
     const float dragDt = drag * dt;
     const bool hasDrag = (dragDt > 0.0f);
 
-    const size_t count = particle_storage.size();
+    const size_t count = p.size();
     for (size_t i = 0; i < count; ++i)
     {
-        Particle *particle = particle_storage.at(i);
+        Particle *particle = p.at(i);
 
         if (particle->w == 0.0f)
             continue;
@@ -34,11 +34,11 @@ void iterate(ParticleStorage &particle_storage, float dt, const glm::vec2 &gravi
     }
 }
 
-void update_velocities(ParticleStorage &particle_storage, float dt)
+void update_velocities(ParticleStorage &p, float dt)
 {
-    for (size_t i = 0; i < particle_storage.size(); ++i)
+    for (size_t i = 0; i < p.size(); ++i)
     {
-        Particle *particle = particle_storage.at(i);
+        Particle *particle = p.at(i);
         particle->vel = (particle->pos - particle->prev) / dt;
     }
 }

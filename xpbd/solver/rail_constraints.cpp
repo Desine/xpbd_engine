@@ -7,23 +7,31 @@
 
 namespace xpbd
 {
-void solve_rail_constraints(RailConstraintStorage &rc, float dt)
+void solve_rail_constraints(ParticleStorage &p, RailConstraintStorage &rc, float dt)
 {
     for (size_t i = 0; i < rc.size(); ++i)
-        solve_rail_constraint(*rc.at(i), dt);
+        solve_rail_constraint(p, *rc.at(i), dt);
 }
 
 void solve_rail_constraint(
+    ParticleStorage &p,
     RailConstraint &rc,
     float dt)
 {
-    glm::vec2 &p0 = rc.p_ref->pos;
-    glm::vec2 &p1 = rc.edge1_ref->pos;
-    glm::vec2 &p2 = rc.edge2_ref->pos;
+    Particle *point = p.get(rc.point_id);
+    Particle *edge1 = p.get(rc.edge1_id);
+    Particle *edge2 = p.get(rc.edge2_id);
 
-    float w0 = rc.p_ref->w;
-    float w1 = rc.edge1_ref->w;
-    float w2 = rc.edge2_ref->w;
+    if (!point || !edge1 || !edge2)
+        return;
+
+    glm::vec2 &p0 = point->pos;
+    glm::vec2 &p1 = edge1->pos;
+    glm::vec2 &p2 = edge2->pos;
+
+    float w0 = point->w;
+    float w1 = edge1->w;
+    float w2 = edge2->w;
 
     float inv_dt2 = 1.0f / (dt * dt);
 

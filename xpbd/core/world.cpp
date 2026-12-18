@@ -109,12 +109,6 @@ void World::step()
     if (substeps == 0 || tick_rate <= 0.0f)
         return;
 
-    if (scene.particle_references_dirty)
-    {
-        scene.update_particle_references();
-        scene.particle_references_dirty = false;
-    }
-
     const float dt = 1.0f / tick_rate * time_scale / substeps;
 
     for (size_t sub = 0; sub < substeps; ++sub)
@@ -125,11 +119,11 @@ void World::step()
         reset_angle_constraints_lambdas(scene.angle_constraint_storage);
         reset_volume_constraints_lambdas(scene.volume_constraint_storage);
 
-        solve_distance_constraints(scene.distance_constraint_storage, dt);
-        solve_rail_constraints(scene.rail_constraint_storage, dt);
-        solve_angle_constraints(scene.angle_constraint_storage, dt);
-        solve_volume_constraints(scene.volume_constraint_storage, dt);
-
+        solve_distance_constraints(scene.particle_storage, scene.distance_constraint_storage, dt);
+        solve_rail_constraints(scene.particle_storage, scene.rail_constraint_storage, dt);
+        solve_angle_constraints(scene.particle_storage, scene.angle_constraint_storage, dt);
+        solve_volume_constraints(scene.particle_storage, scene.volume_constraint_storage, dt);
+        
         generate_polygon_collider_aabbs(polygon_colliders_aabbs, scene.particle_storage, scene.polygon_collider_storage);
         generate_points_collider_aabbs(points_colliders_aabbs, scene.particle_storage, scene.points_collider_storage);
 
@@ -235,9 +229,9 @@ void World::step()
         apply_point_edge_collision_constraints_kinetic_friction(pecc, dt);
 
         for (size_t i = 0; i < scene.angular_motor_storage.size(); ++i)
-            solve_angular_motor(*scene.angular_motor_storage.at(i), dt);
+            solve_angularMotor(scene.particle_storage, *scene.angular_motor_storage.at(i), dt);
         for (size_t i = 0; i < scene.angular_servo_storage.size(); ++i)
-            solve_angular_servo(*scene.angular_servo_storage.at(i), dt);
+            solve_angularServo(scene.particle_storage, *scene.angular_servo_storage.at(i), dt);
     }
 }
 

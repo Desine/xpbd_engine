@@ -9,19 +9,30 @@
 namespace xpbd
 {
 void solve_angle_constraints(
+    ParticleStorage &p,
     AngleConstraintStorage &ac,
     float dt)
 {
     for (size_t i = 0; i < ac.size(); ++i)
-        solve_angle_constraint(*ac.at(i), dt);
+        solve_angle_constraint(p, *ac.at(i), dt);
 }
 
 void solve_angle_constraint(
+    ParticleStorage &p,
     AngleConstraint &ac,
     float dt)
 {
-    glm::vec2 dir1 = ac.p2_ref->pos - ac.p1_ref->pos;
-    glm::vec2 dir2 = ac.p4_ref->pos - ac.p3_ref->pos;
+    Particle *particle1 = p.get(ac.id1);
+    Particle *particle2 = p.get(ac.id2);
+    Particle *particle3 = p.get(ac.id3);
+    Particle *particle4 = p.get(ac.id4);
+
+    if (!particle1 || !particle2 ||
+        !particle3 || !particle4)
+        return;
+
+    glm::vec2 dir1 = particle2->pos - particle1->pos;
+    glm::vec2 dir2 = particle4->pos - particle3->pos;
 
     float len1_sq = glm::dot(dir1, dir1);
     float len2_sq = glm::dot(dir2, dir2);
@@ -29,7 +40,7 @@ void solve_angle_constraint(
     if (len1_sq < 1e-6f || len2_sq < 1e-6f)
         return;
 
-    constexpr float TWO_PI = glm::two_pi<float>();
+    constexpr float TWO_PI = M_PI * 2.0f;
 
     float angle_rad = Utils::relative_angle_rad(dir1, dir2);
 
@@ -71,10 +82,10 @@ void solve_angle_constraint(
     glm::vec2 grad1 = Utils::perp_ccw(dir1) / len1_sq;
     glm::vec2 grad2 = Utils::perp_ccw(dir2) / len2_sq;
 
-    float w1 = ac.p1_ref->w;
-    float w2 = ac.p2_ref->w;
-    float w3 = ac.p3_ref->w;
-    float w4 = ac.p4_ref->w;
+    float w1 = particle1->w;
+    float w2 = particle2->w;
+    float w3 = particle3->w;
+    float w4 = particle4->w;
 
     float alphaTilde = ac.compliance / (dt * dt);
 
@@ -91,10 +102,10 @@ void solve_angle_constraint(
 
     ac.lambda += delta_lambda;
 
-    ac.p1_ref->pos += w1 * grad1 * delta_lambda;
-    ac.p2_ref->pos -= w2 * grad1 * delta_lambda;
-    ac.p3_ref->pos -= w3 * grad2 * delta_lambda;
-    ac.p4_ref->pos += w4 * grad2 * delta_lambda;
+    particle1->pos += w1 * grad1 * delta_lambda;
+    particle2->pos -= w2 * grad1 * delta_lambda;
+    particle3->pos -= w3 * grad2 * delta_lambda;
+    particle4->pos += w4 * grad2 * delta_lambda;
 }
 
 void reset_angle_constraints_lambdas(

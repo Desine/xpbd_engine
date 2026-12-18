@@ -4,24 +4,23 @@
 #include "xpbd/core/storage/component_storage.hpp"
 #include "../utils.hpp"
 
-#include <cstddef>
 #include <vector>
 
 namespace xpbd
 {
 float polygon_area(
-    const std::vector<Particle *> refs)
+    const ParticleStorage &storage,
+    const std::vector<ParticleId> &ids)
 {
-    const size_t size = refs.size();
-    if (size < 3)
+    if (ids.size() < 3)
         return 0.0f;
 
     float area = 0.0f;
 
-    for (size_t i = 0; i < size; ++i)
+    for (size_t i = 0; i < ids.size(); ++i)
     {
-        const auto *p1 = refs[i];
-        const auto *p2 = refs[(i + 1) % size];
+        const auto *p1 = storage.get(ids[i]);
+        const auto *p2 = storage.get(ids[(i + 1) % ids.size()]);
 
         if (!p1 || !p2)
             return 0.0f;
@@ -33,30 +32,38 @@ float polygon_area(
 }
 
 void solve_volume_constraints(
+    ParticleStorage &p,
     VolumeConstraintStorage &vc,
     float dt)
 {
     for (size_t i = 0; i < vc.size(); ++i)
-        solve_volume_constraint(*vc.at(i), dt);
+        solve_volume_constraint(p, *vc.at(i), dt);
 }
 
 void solve_volume_constraint(
+    ParticleStorage &p,
     VolumeConstraint &vc,
     float dt)
 {
-    const size_t size = vc.refs.size();
+    const std::vector<ParticleId> &indices = vc.indices;
+    size_t N = indices.size();
 
-    float volume = polygon_area(vc.refs);
+    float volume = polygon_area(p, indices);
     float C = volume - vc.volume * vc.rest_pressure;
 
     float denom = 0.0f;
-    std::vector<glm::vec2> grads(size);
+    std::vector<glm::vec2> grads(N);
 
-    for (size_t i = 0; i < size; ++i)
+    for (size_t i = 0; i < N; ++i)
     {
-        const Particle *particlePrev = vc.refs[(i + size - 1) % size];
-        const Particle *particleNext = vc.refs[(i + 1) % size];
-        const Particle *particle = vc.refs[i];
+        const Particle *particlePrev =
+            p.get(indices[(i + N - 1) % N]);
+
+        const Particle *particleNext =
+            p.get(indices[(i + 1) % N]);
+
+        const Particle *particle =
+            p.get(indices[i]);
 
         if (!particlePrev || !particleNext || !particle)
             return;
@@ -72,20 +79,20 @@ void solve_volume_constraint(
         denom += wi * glm::dot(grad, grad);
     }
 
-    float alpha_tilde = vc.compliance / (dt * dt);
-    denom += alpha_tilde;
+    float alphaTilde = vc.compliance / (dt * dt);
+    denom += alphaTilde;
 
     if (denom < 1e-6f)
         return;
 
     float deltaLambda =
-        (-C - alpha_tilde * vc.lambda) / denom;
+        (-C - alphaTilde * vc.lambda) / denom;
 
     vc.lambda += deltaLambda;
 
-    for (size_t i = 0; i < size; ++i)
+    for (size_t i = 0; i < N; ++i)
     {
-        Particle *particle = vc.refs[i];
+        Particle *particle = p.get(indices[i]);
 
         if (!particle)
             return;
