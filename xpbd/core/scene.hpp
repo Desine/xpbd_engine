@@ -30,6 +30,8 @@ struct Scene
     AngularMotorStorage angular_motor_storage;
     AngularServoStorage angular_servo_storage;
 
+    bool particle_references_dirty = false;
+
     EntityId add_entity();
     bool remove_entity(EntityId entity_id, EntityRemoveMode mode = EntityRemoveMode::Cascade);
 
@@ -70,11 +72,9 @@ struct Scene
     bool remove_angular_servo(AngularServoId id);
 
     void clear();
-    EntityId spawn_entity(
-        const std::string &file_name,
-        const glm::vec2 &position,
-        std::string name = {},
-        EntityId root_id = {});
+    EntityId spawn_entity(const std::string &file_name, const glm::vec2 &position, std::string name = {}, EntityId root_id = {});
+
+    void update_particle_references();
 
     glm::vec2 get_pos(xpbd::ParticleId id) const;
     float get_angle_rad(xpbd::ParticleId p1, xpbd::ParticleId p2, xpbd::ParticleId p3, xpbd::ParticleId p4) const;

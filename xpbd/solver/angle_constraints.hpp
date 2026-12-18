@@ -7,7 +7,7 @@
 
 namespace xpbd
 {
-void solve_angle_constraints(ParticleStorage &p, AngleConstraintStorage &ac, float dt);
-void solve_angle_constraint(ParticleStorage &p, AngleConstraint &ac, float dt);
+void solve_angle_constraints(AngleConstraintStorage &ac, float dt);
+void solve_angle_constraint(AngleConstraint &ac, float dt);
 void reset_angle_constraints_lambdas(AngleConstraintStorage &ac);
 } // namespace xpbd

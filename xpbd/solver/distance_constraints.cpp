@@ -6,30 +6,25 @@
 namespace xpbd
 {
 void solve_distance_constraints(
-    ParticleStorage &p,
     DistanceConstraintStorage &dc,
     float dt)
 {
     for (size_t i = 0; i < dc.size(); ++i)
-        solve_distance_constraint(p, *dc.at(i), dt);
+        solve_distance_constraint(*dc.at(i), dt);
 }
 
 void solve_distance_constraint(
-    ParticleStorage &p,
     DistanceConstraint &dc,
     float dt)
 {
-    Particle *particle1 = p.get(dc.id1);
-    Particle *particle2 = p.get(dc.id2);
-
-    if (!particle1 || !particle2)
+    if (!dc.p1_ref || !dc.p2_ref)
         return;
 
-    glm::vec2 &p1 = particle1->pos;
-    glm::vec2 &p2 = particle2->pos;
+    glm::vec2 &p1 = dc.p1_ref->pos;
+    glm::vec2 &p2 = dc.p2_ref->pos;
 
-    float w1 = particle1->w;
-    float w2 = particle2->w;
+    float w1 = dc.p1_ref->w;
+    float w2 = dc.p2_ref->w;
 
     glm::vec2 delta = p1 - p2;
     float len = glm::length(delta);
