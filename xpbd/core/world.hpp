@@ -35,7 +35,7 @@ public:
     std::vector<size_t> overlapping_aabb_ids;
     std::vector<Particle *> filtered_particles;
     std::vector<PointEdgeCollision> detections;
-    std::vector<PointEdgeCollisionConstraints> pecc;
+    std::vector<PointEdgeCollisionConstraint> pecc;
 
     Scene draw_scene;
     std::mutex draw_scene_mutex;

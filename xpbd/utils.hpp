@@ -1,4 +1,5 @@
 #pragma once
+#include "core/particle.hpp"
 #include "glm/glm.hpp"
 #include "glm/gtc/constants.hpp"
 
@@ -48,18 +49,55 @@ inline glm::mat2 rotation_matrix_deg(float angle_deg)
 
 inline bool point_in_polygon(
     const glm::vec2 &point,
-    const std::vector<glm::vec2> &positions)
+    const std::vector<glm::vec2> &polygon)
 {
     int windingNumber = 0;
-    const size_t n = positions.size();
+    const size_t n = polygon.size();
 
     if (n == 0)
         return false;
 
     for (size_t i = 0, j = n - 1; i < n; j = i++)
     {
-        const glm::vec2 &v1 = positions[i];
-        const glm::vec2 &v2 = positions[j];
+        const glm::vec2 &v1 = polygon[i];
+        const glm::vec2 &v2 = polygon[j];
+        float cross = Utils::cross(v2 - v1, point - v1);
+
+        if (v1.y <= point.y)
+        {
+            if (v2.y > point.y && cross > 0)
+                ++windingNumber;
+        }
+        else
+        {
+            if (v2.y <= point.y && cross < 0)
+                --windingNumber;
+        }
+    }
+
+    return windingNumber != 0;
+}
+inline bool particle_in_polygon(
+    const xpbd::Particle *particle,
+    const std::vector<xpbd::Particle *> polygon)
+{
+    const size_t n = polygon.size();
+
+    if (!particle) return false;
+    for (size_t i = 0; i < n; ++i)
+        if (!polygon[i]) return false;
+
+    const glm::vec2 &point = particle->pos;
+
+    int windingNumber = 0;
+
+    if (n == 0)
+        return false;
+
+    for (size_t i = 0, j = n - 1; i < n; j = i++)
+    {
+        const glm::vec2 &v1 = polygon[i]->pos;
+        const glm::vec2 &v2 = polygon[j]->pos;
         float cross = Utils::cross(v2 - v1, point - v1);
 
         if (v1.y <= point.y)

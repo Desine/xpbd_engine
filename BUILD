@@ -10,11 +10,13 @@ CPP_OPTS = [
     "-O3",
     "-march=native",
     "-ffast-math",
-    "-DNDEBUG",
+    # "-fsanitize=address",
+    # "-g",
 ]
 
 CPP_LINKOPTS = [
     "-fopenmp",
+    # "-fsanitize=address",
 ]
 
 cc_library(

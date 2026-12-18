@@ -40,7 +40,7 @@ struct PointEdgeCollision
     Particle *edge1 = nullptr;
     Particle *edge2 = nullptr;
 };
-struct PointEdgeCollisionConstraints
+struct PointEdgeCollisionConstraint
 {
     Particle *point = nullptr;
     Particle *edge1 = nullptr;

@@ -18,7 +18,7 @@ function M.build(e)
     end
 
     for i = 1, 11, 2 do
-        e:add_angle_constraint(rim[i], axle, axle, rim[(i + 1) % n + 1], 0.0)
+        e:add_angle_constraint(rim[i], axle, axle, rim[(i + 1) % n + 1], 0.000005)
     end
 
     e:add_polygon_collider(rim, 0.6, 0.8, 0.000005, 4, 1)

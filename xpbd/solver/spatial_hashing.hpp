@@ -57,11 +57,11 @@ public:
     std::vector<Bucket> buckets;
     std::vector<AABB> aabbs;
     
-    mutable std::vector<uint32_t> queryStamp;
-    mutable uint32_t currentQuery = 0;
-    uint32_t currentGen = 1;
+    mutable std::vector<uint32_t> query_stamp;
+    mutable uint32_t current_query = 0;
+    uint32_t current_gen = 1;
 
-    // tableSize ОБЯЗАТЕЛЬНО степень двойки (например, 1024, 2048, 4096)
+    // tableSize ОБЯЗАТЕЛЬНО степень двойки, например: 1024, 2048, 4096
     explicit SpatialHashAABB(float cellSize = 5.0f, size_t tableSize = 2048, size_t bucketReserve = 32, size_t maxObjectsReserve = 512)
         : invCellSize(1.0f / cellSize), tableMask(tableSize - 1)
     {
@@ -71,40 +71,37 @@ public:
             b.ids.reserve(bucketReserve);
         }
         aabbs.reserve(maxObjectsReserve);
-        queryStamp.reserve(maxObjectsReserve);
+        query_stamp.reserve(maxObjectsReserve);
     }
 
-    // Очистка за O(1) — без освобождения памяти
     void clear() noexcept
     {
-        ++currentGen;
-        if (currentGen == 0) // Защита от переполнения uint32_t раз в ~4 млрд шагов
+        ++current_gen;
+        if (current_gen == 0)
         {
             for (auto &b : buckets)
                 b.gen = 0;
-            currentGen = 1;
+            current_gen = 1;
         }
     }
 
-    // Подготовка буфера под текущее количество полигонов (вызывать перед циклом add_aabb)
-    void prepare(size_t maxIdCount)
+    void prepare(size_t max_aabbs)
     {
-        if (aabbs.size() < maxIdCount)
+        if (aabbs.size() < max_aabbs)
         {
-            aabbs.resize(maxIdCount);
-            queryStamp.resize(maxIdCount, 0);
+            aabbs.resize(max_aabbs);
+            query_stamp.resize(max_aabbs, 0);
         }
     }
 
-    // id должен быть плотным индексом от 0 до polygonCount - 1 (как в твоем World::step)
-    void add_aabb(const AABB &aabb, size_t id)
+    void add_aabb(const AABB &aabb, size_t polygon_index)
     {
-        if (id >= aabbs.size())
+        if (polygon_index >= aabbs.size())
         {
-            aabbs.resize(id + 1);
-            queryStamp.resize(id + 1, 0);
+            aabbs.resize(polygon_index + 1);
+            query_stamp.resize(polygon_index + 1, 0);
         }
-        aabbs[id] = aabb;
+        aabbs[polygon_index] = aabb;
 
         int startX, endX, startY, endY;
         get_cell_range(aabb, startX, endX, startY, endY);
@@ -114,17 +111,17 @@ public:
             for (int cx = startX; cx <= endX; ++cx)
             {
                 Bucket &bucket = buckets[hash_coords(cx, cy)];
-                if (bucket.gen != currentGen)
+                if (bucket.gen != current_gen)
                 {
-                    bucket.gen = currentGen;
+                    bucket.gen = current_gen;
                     bucket.ids.clear();
                 }
-                bucket.ids.push_back(id);
+                bucket.ids.push_back(polygon_index);
             }
         }
     }
 
-    void get_overlapping_aabb_ids(std::vector<size_t> &out, const AABB &aabb) const
+    void get_overlapping_aabb_indices(std::vector<size_t> &out, const AABB &aabb, size_t exclude_index = -1) const
     {
         out.clear();
         next_query_stamp();
@@ -137,45 +134,14 @@ public:
             for (int x = startX; x <= endX; ++x)
             {
                 const Bucket &bucket = buckets[hash_coords(x, y)];
-                if (bucket.gen != currentGen)
+                if (bucket.gen != current_gen)
                     continue;
 
                 for (size_t id : bucket.ids)
                 {
-                    if (queryStamp[id] == currentQuery)
+                    if (id == exclude_index || query_stamp[id] == current_query)
                         continue;
-                    queryStamp[id] = currentQuery;
-
-                    if (aabb.collide(aabbs[id]))
-                    {
-                        out.push_back(id);
-                    }
-                }
-            }
-        }
-    }
-
-    void get_overlapping_aabb_ids_excludeId(std::vector<size_t> &out, const AABB &aabb, size_t excludeId) const
-    {
-        out.clear();
-        next_query_stamp();
-
-        int startX, endX, startY, endY;
-        get_cell_range(aabb, startX, endX, startY, endY);
-
-        for (int y = startY; y <= endY; ++y)
-        {
-            for (int x = startX; x <= endX; ++x)
-            {
-                const Bucket &bucket = buckets[hash_coords(x, y)];
-                if (bucket.gen != currentGen)
-                    continue;
-
-                for (size_t id : bucket.ids)
-                {
-                    if (id == excludeId || queryStamp[id] == currentQuery)
-                        continue;
-                    queryStamp[id] = currentQuery;
+                    query_stamp[id] = current_query;
 
                     if (aabb.collide(aabbs[id]))
                     {
@@ -206,11 +172,11 @@ private:
 
     inline void next_query_stamp() const noexcept
     {
-        ++currentQuery;
-        if (currentQuery == 0)
+        ++current_query;
+        if (current_query == 0)
         {
-            std::fill(queryStamp.begin(), queryStamp.end(), 0);
-            currentQuery = 1;
+            std::fill(query_stamp.begin(), query_stamp.end(), 0);
+            current_query = 1;
         }
     }
 };

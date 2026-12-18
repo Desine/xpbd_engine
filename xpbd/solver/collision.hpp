@@ -11,6 +11,6 @@ namespace xpbd
 void generate_collider_points_aabbs(std::vector<AABB> &out, const ParticleStorage &p, const PointsColliderStorage &pointsCollider);
 void generate_collider_points_aabbs(std::vector<AABB> &out, const ParticleStorage &p, const PolygonColliderStorage &polygonCollider);
 void add_point_edge_collision_constraints(World &world, const PointsPolygonCollision &collision);
-void solve_point_edge_collision_constraints(ParticleStorage &p, std::vector<PointEdgeCollisionConstraints> &pecc, float dt);
-void apply_point_edge_collision_constraints_kinetic_friction(ParticleStorage &p, const std::vector<PointEdgeCollisionConstraints> &pecc, float dt);
+void solve_point_edge_collision_constraints(ParticleStorage &p, std::vector<PointEdgeCollisionConstraint> &pecc, float dt);
+void apply_point_edge_collision_constraints_kinetic_friction(ParticleStorage &p, const std::vector<PointEdgeCollisionConstraint> &pecc, float dt);
 } // namespace xpbd

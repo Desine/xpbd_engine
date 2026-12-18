@@ -158,7 +158,7 @@ void add_point_edge_collision_constraints(
             }
         }
 
-        pecc.emplace_back(PointEdgeCollisionConstraints{
+        pecc.emplace_back(PointEdgeCollisionConstraint{
             particle,
             polyParticles[nearestEdge],
             polyParticles[(nearestEdge + 1) % n],
@@ -170,9 +170,10 @@ void add_point_edge_collision_constraints(
     }
 }
 
+
 void solve_point_edge_collision_constraints(
     ParticleStorage & /*p*/,
-    std::vector<PointEdgeCollisionConstraints> &pecc,
+    std::vector<PointEdgeCollisionConstraint> &pecc,
     float dt)
 {
     const float inv_dt_sq = 1.0f / (dt * dt);
@@ -247,7 +248,7 @@ void solve_point_edge_collision_constraints(
 
 void apply_point_edge_collision_constraints_kinetic_friction(
     ParticleStorage & /*p*/,
-    const std::vector<PointEdgeCollisionConstraints> &pecc,
+    const std::vector<PointEdgeCollisionConstraint> &pecc,
     float dt)
 {
     const float inv_dt = 1.0f / dt;
