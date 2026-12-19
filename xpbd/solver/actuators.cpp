@@ -103,7 +103,7 @@ void apply_torque(
         torque * dt);
 }
 
-void solve_angularMotor(
+void solve_angular_motor(
     ParticleStorage &ps,
     const AngularMotor &motor,
     float dt)
@@ -137,7 +137,7 @@ void solve_angularMotor(
         deltaL);
 }
 
-void solve_angularServo(
+void solve_angular_servo(
     ParticleStorage &ps,
     const AngularServo &servo,
     float dt)

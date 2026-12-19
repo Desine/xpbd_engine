@@ -34,16 +34,16 @@ float polygon_area(
 void solve_volume_constraints(
     ParticleStorage &ps,
     VolumeConstraintStorage &vc,
-    float dt)
+    float inv_dt2)
 {
     for (size_t i = 0; i < vc.size(); ++i)
-        solve_volume_constraint(ps, *vc.at(i), dt);
+        solve_volume_constraint(ps, *vc.at(i), inv_dt2);
 }
 
 void solve_volume_constraint(
     ParticleStorage &ps,
     VolumeConstraint &vc,
-    float dt)
+    float inv_dt2)
 {
     const std::vector<ParticleId> &indices = vc.indices;
     size_t size = indices.size();
@@ -51,7 +51,7 @@ void solve_volume_constraint(
     float volume = polygon_area(ps, indices);
     float c = volume - vc.volume * vc.rest_pressure;
 
-    float denom = 0.0f;
+    float denom = 1e-6f;
     std::vector<glm::vec2> grads(size);
 
     for (size_t i = 0; i < size; ++i)
@@ -67,11 +67,8 @@ void solve_volume_constraint(
         denom += p->w * glm::dot(grad, grad);
     }
 
-    float alpha_tilde = vc.compliance / (dt * dt);
+    float alpha_tilde = vc.compliance * inv_dt2;
     denom += alpha_tilde;
-
-    if (denom < 1e-6f)
-        return;
 
     float delta_lambda = (-c - alpha_tilde * vc.lambda) / denom;
 

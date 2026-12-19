@@ -7,16 +7,16 @@
 
 namespace xpbd
 {
-void solve_rail_constraints(ParticleStorage &ps, RailConstraintStorage &rc, float dt)
+void solve_rail_constraints(ParticleStorage &ps, RailConstraintStorage &rc, float inv_dt2)
 {
     for (size_t i = 0; i < rc.size(); ++i)
-        solve_rail_constraint(ps, *rc.at(i), dt);
+        solve_rail_constraint(ps, *rc.at(i), inv_dt2);
 }
 
 void solve_rail_constraint(
     ParticleStorage &ps,
     RailConstraint &rc,
-    float dt)
+    float inv_dt2)
 {
     Particle *particle = ps.get(rc.point_id);
     Particle *edge1 = ps.get(rc.edge1_id);
@@ -30,13 +30,9 @@ void solve_rail_constraint(
     float w_e1 = edge1->w;
     float w_e2 = edge2->w;
 
-    float inv_dt2 = 1.0f / (dt * dt);
-
     // 1. Перпендикулярное ограничение (удержание точки на линии ребра)
     glm::vec2 edge = e2 - e1;
-    float edge_len = glm::length(edge);
-    if (edge_len < 1e-6f)
-        return;
+    float edge_len = glm::length(edge) + 1e-12f;
 
     glm::vec2 tangent = edge / edge_len;
     glm::vec2 normal(-tangent.y, tangent.x);
@@ -51,29 +47,18 @@ void solve_rail_constraint(
     glm::vec2 grad_perp_e2 = -t * normal;
 
     float alpha_perp = rc.compliance_perp * inv_dt2;
-    float denom_perp = w_p + w_e1 * (1.0f - t) * (1.0f - t) + w_e2 * t * t + alpha_perp;
+    float denom_perp = 1e-6f + w_p + w_e1 * (1.0f - t) * (1.0f - t) + w_e2 * t * t + alpha_perp;
 
-    if (denom_perp >= 1e-6f)
-    {
-        float delta_lambda_perp = (-error_perp - alpha_perp * rc.lambda_perp) / denom_perp;
-        rc.lambda_perp += delta_lambda_perp;
+    float delta_lambda_perp = (-error_perp - alpha_perp * rc.lambda_perp) / denom_perp;
+    rc.lambda_perp += delta_lambda_perp;
 
-        p += w_p * delta_lambda_perp * grad_perp_p;
-        e1 += w_e1 * delta_lambda_perp * grad_perp_e1;
-        e2 += w_e2 * delta_lambda_perp * grad_perp_e2;
-    }
+    p += w_p * delta_lambda_perp * grad_perp_p;
+    e1 += w_e1 * delta_lambda_perp * grad_perp_e1;
+    e2 += w_e2 * delta_lambda_perp * grad_perp_e2;
 
     // 2. Продольное ограничение (упоры на концах отрезка)
     if (!rc.clamped)
         return;
-
-    edge = e2 - e1;
-    edge_len = glm::length(edge);
-    if (edge_len < 1e-6f)
-        return;
-
-    tangent = edge / edge_len;
-    proj = glm::dot(p - e1, tangent);
 
     float min_proj = rc.end_offset;
     float max_proj = edge_len - rc.end_offset;
@@ -108,25 +93,20 @@ void solve_rail_constraint(
     glm::vec2 grad_along_e2 = -t_target * tangent;
 
     float alpha_along = rc.compliance_along * inv_dt2;
-    float denom_along = w_p + w_e1 * (1.0f - t_target) * (1.0f - t_target) + w_e2 * t_target * t_target + alpha_along;
+    float denom_along = 1e-6f + w_p + w_e1 * (1.0f - t_target) * (1.0f - t_target) + w_e2 * t_target * t_target + alpha_along;
 
-    if (denom_along >= 1e-6f)
-    {
-        float delta_lambda_along = (-error_along - alpha_along * rc.lambda_along) / denom_along;
-        rc.lambda_along += delta_lambda_along;
+    float delta_lambda_along = (-error_along - alpha_along * rc.lambda_along) / denom_along;
+    rc.lambda_along += delta_lambda_along;
 
-        p += w_p * delta_lambda_along * grad_along_p;
-        e1 += w_e1 * delta_lambda_along * grad_along_e1;
-        e2 += w_e2 * delta_lambda_along * grad_along_e2;
-    }
+    p += w_p * delta_lambda_along * grad_along_p;
+    e1 += w_e1 * delta_lambda_along * grad_along_e1;
+    e2 += w_e2 * delta_lambda_along * grad_along_e2;
 }
-
-
-
 
 void reset_rail_constraints_lambdas(RailConstraintStorage &rc)
 {
-    for (size_t i = 0; i < rc.size(); ++i){
+    for (size_t i = 0; i < rc.size(); ++i)
+    {
         rc.at(i)->lambda_along = 0.0f;
         rc.at(i)->lambda_perp = 0.0f;
     }

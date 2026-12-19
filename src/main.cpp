@@ -49,7 +49,7 @@ void add_scene_to_draw(xpbd::Scene draw_scene, size_t times = 1)
     {
         xpbd::PointsCollider *pc = draw_scene.polygon_collider_storage.at(i);
         if (!pc) continue;
- 
+
         std::vector<glm::vec2> points;
         points.reserve(pc->indices.size());
 
@@ -142,7 +142,7 @@ int main()
     world.enqueue_command(xpbd::init_command());
     world.enqueue_command(xpbd::spawn_from_json_command("ground", {0, -3}));
     bool paused = world.update_state == xpbd::World::UpdateState::Paused;
-    
+
     int draw_thickness = 10;
     int target_rpm = 0;
     xpbd::Scene draw_scene;
@@ -197,6 +197,7 @@ int main()
                     size_t amountY = 20;
                     float spacingX = 3;
                     float spacingY = 2;
+                    position = {0.0f, 10.0f};
                     spawn_many(world, position, amountX, amountY, spacingX, spacingY, "car");
                 }
                 if (keyReleased->code == sf::Keyboard::Key::W)

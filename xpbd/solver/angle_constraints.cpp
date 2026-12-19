@@ -11,16 +11,16 @@ namespace xpbd
 void solve_angle_constraints(
     ParticleStorage &ps,
     AngleConstraintStorage &ac,
-    float dt)
+    float inv_dt2)
 {
     for (size_t i = 0; i < ac.size(); ++i)
-        solve_angle_constraint(ps, *ac.at(i), dt);
+        solve_angle_constraint(ps, *ac.at(i), inv_dt2);
 }
 
 void solve_angle_constraint(
     ParticleStorage &ps,
     AngleConstraint &ac,
-    float dt)
+    float inv_dt2)
 {
     Particle *p1 = ps.get(ac.id1);
     Particle *p2 = ps.get(ac.id2);
@@ -30,11 +30,8 @@ void solve_angle_constraint(
     glm::vec2 dir1 = p2->pos - p1->pos;
     glm::vec2 dir2 = p4->pos - p3->pos;
 
-    float len_sq_1 = glm::dot(dir1, dir1);
-    float len_sq_2 = glm::dot(dir2, dir2);
-
-    if (len_sq_1 < 1e-6f || len_sq_2 < 1e-6f)
-        return;
+    float len_sq_1 = glm::dot(dir1, dir1) + 1e-6f;
+    float len_sq_2 = glm::dot(dir2, dir2) + 1e-6f;
 
     constexpr float TWO_PI = glm::two_pi<float>();
 
@@ -68,28 +65,19 @@ void solve_angle_constraint(
     float diff_min = Utils::signed_angle_diff(angle_rad, min_angle);
     float diff_max = Utils::signed_angle_diff(angle_rad, max_angle);
 
-    float C;
-
-    if (std::abs(diff_min) < std::abs(diff_max))
-        C = diff_min;
-    else
-        C = diff_max;
+    float C = std::abs(diff_min) < std::abs(diff_max) ? diff_min : diff_max;
 
     glm::vec2 grad1 = Utils::perp_ccw(dir1) / len_sq_1;
     glm::vec2 grad2 = Utils::perp_ccw(dir2) / len_sq_2;
 
-    float alpha_tilde = ac.compliance / (dt * dt);
+    float alpha_tilde = ac.compliance * inv_dt2;
 
-    float denom =
-        (p1->w + p2->w) * glm::dot(grad1, grad1) +
-        (p3->w + p4->w) * glm::dot(grad2, grad2) +
-        alpha_tilde;
+    float denom = 1e-6f +
+                  (p1->w + p2->w) * glm::dot(grad1, grad1) +
+                  (p3->w + p4->w) * glm::dot(grad2, grad2) +
+                  alpha_tilde;
 
-    if (denom < 1e-6f)
-        return;
-
-    float delta_lambda =
-        (-C - alpha_tilde * ac.lambda) / denom;
+    float delta_lambda = (-C - alpha_tilde * ac.lambda) / denom;
 
     ac.lambda += delta_lambda;
 

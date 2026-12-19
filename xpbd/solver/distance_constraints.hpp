@@ -7,7 +7,7 @@
 
 namespace xpbd
 {
-void solve_distance_constraints(ParticleStorage &ps, DistanceConstraintStorage &dc, float dt);
-void solve_distance_constraint(ParticleStorage &ps, DistanceConstraint &dc, float dt);
+void solve_distance_constraints(ParticleStorage &ps, DistanceConstraintStorage &dc, float inv_dt2);
+void solve_distance_constraint(ParticleStorage &ps, DistanceConstraint &dc, float inv_dt2);
 void reset_distance_constraints_lambdas(DistanceConstraintStorage &dc);
 } // namespace xpbd

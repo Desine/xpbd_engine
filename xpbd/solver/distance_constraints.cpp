@@ -8,16 +8,16 @@ namespace xpbd
 void solve_distance_constraints(
     ParticleStorage &ps,
     DistanceConstraintStorage &dc,
-    float dt)
+    float inv_dt2)
 {
     for (size_t i = 0; i < dc.size(); ++i)
-        solve_distance_constraint(ps, *dc.at(i), dt);
+        solve_distance_constraint(ps, *dc.at(i), inv_dt2);
 }
 
 void solve_distance_constraint(
     ParticleStorage &ps,
     DistanceConstraint &dc,
-    float dt)
+    float inv_dt2)
 {
     Particle *p1 = ps.get(dc.id1);
     Particle *p2 = ps.get(dc.id2);
@@ -33,18 +33,16 @@ void solve_distance_constraint(
         dc.lambda = 0.0f;
         return;
     }
-    if (len2 < 1e-12f)
-        return;
 
-    const float len = std::sqrt(len2);
+    const float len = std::sqrt(len2 + 1e-12f);
     const float c = (len < dc.min_dist) ? (len - dc.min_dist) : (len - dc.max_dist);
 
     glm::vec2 grad = delta / len;
 
-    float alpha_tilde = dc.compliance / (dt * dt);
-    float denom = p1->w + p2->w + alpha_tilde;
+    float alpha_tilde = dc.compliance * inv_dt2;
+    float denom = 1e-6f + p1->w + p2->w + alpha_tilde;
 
-    float deltaLambda = (-c - alpha_tilde * dc.lambda) / (denom + 1e-6f);
+    float deltaLambda = (-c - alpha_tilde * dc.lambda) / denom;
 
     dc.lambda += deltaLambda;
 

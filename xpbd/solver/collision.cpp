@@ -135,10 +135,8 @@ void add_point_edge_collision_constraints(
 
 void solve_point_edge_collision_constraints(
     std::vector<PointEdgeCollisionConstraint> &pecc,
-    float dt)
+    float inv_dt2)
 {
-    const float inv_dt_sq = 1.0f / (dt * dt);
-
     for (auto &c : pecc)
     {
         glm::vec2 &p = c.point->pos;
@@ -174,7 +172,7 @@ void solve_point_edge_collision_constraints(
         if (c.w < 1e-6f)
             continue;
 
-        const float alpha = c.compliance * inv_dt_sq;
+        const float alpha = c.compliance * inv_dt2;
         const float delta_lambda_n = (-C - alpha * c.lambda_n) / (c.w + alpha);
         c.lambda_n += delta_lambda_n;
 
@@ -206,10 +204,8 @@ void solve_point_edge_collision_constraints(
 
 void apply_point_edge_collision_constraints_kinetic_friction(
     std::vector<PointEdgeCollisionConstraint> &pecc,
-    float dt)
+    float inv_dt)
 {
-    const float inv_dt = 1.0f / dt;
-
     for (const auto &c : pecc)
     {
         if (c.w < 1e-6f)

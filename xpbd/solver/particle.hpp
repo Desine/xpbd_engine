@@ -5,5 +5,5 @@
 namespace xpbd
 {
 void iterate(ParticleStorage &ps, float dt, const glm::vec2 &gravity, float drag);
-void update_velocities(ParticleStorage &ps, float dt);
+void update_velocities(ParticleStorage &ps, float inv_dt);
 } // namespace xpbd

@@ -8,7 +8,7 @@
 namespace xpbd
 {
 float polygon_area(const ParticleStorage &storage, const std::vector<ParticleId> &ids);
-void solve_volume_constraints(ParticleStorage &ps, VolumeConstraintStorage &vc, float dt);
-void solve_volume_constraint(ParticleStorage &ps, VolumeConstraint &vc, float dt);
+void solve_volume_constraints(ParticleStorage &ps, VolumeConstraintStorage &vc, float inv_dt2);
+void solve_volume_constraint(ParticleStorage &ps, VolumeConstraint &vc, float inv_dt2);
 void reset_volume_constraints_lambdas(VolumeConstraintStorage &vc);
 } // namespace xpbd
