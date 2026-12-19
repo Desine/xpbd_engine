@@ -32,75 +32,56 @@ float polygon_area(
 }
 
 void solve_volume_constraints(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     VolumeConstraintStorage &vc,
     float dt)
 {
     for (size_t i = 0; i < vc.size(); ++i)
-        solve_volume_constraint(p, *vc.at(i), dt);
+        solve_volume_constraint(ps, *vc.at(i), dt);
 }
 
 void solve_volume_constraint(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     VolumeConstraint &vc,
     float dt)
 {
     const std::vector<ParticleId> &indices = vc.indices;
-    size_t N = indices.size();
+    size_t size = indices.size();
 
-    float volume = polygon_area(p, indices);
-    float C = volume - vc.volume * vc.rest_pressure;
+    float volume = polygon_area(ps, indices);
+    float c = volume - vc.volume * vc.rest_pressure;
 
     float denom = 0.0f;
-    std::vector<glm::vec2> grads(N);
+    std::vector<glm::vec2> grads(size);
 
-    for (size_t i = 0; i < N; ++i)
+    for (size_t i = 0; i < size; ++i)
     {
-        const Particle *particlePrev =
-            p.get(indices[(i + N - 1) % N]);
+        const Particle *p = ps.get(indices[i]);
+        const Particle *next = ps.get(indices[(i + 1) % size]);
+        const Particle *prev = ps.get(indices[(i + size - 1) % size]);
 
-        const Particle *particleNext =
-            p.get(indices[(i + 1) % N]);
-
-        const Particle *particle =
-            p.get(indices[i]);
-
-        if (!particlePrev || !particleNext || !particle)
-            return;
-
-        const glm::vec2 &pi_prev = particlePrev->pos;
-        const glm::vec2 &pi_next = particleNext->pos;
-
-        glm::vec2 grad = 0.5f * Utils::perp_cw(pi_next - pi_prev);
+        glm::vec2 grad = 0.5f * Utils::perp_cw(next->pos - prev->pos);
 
         grads[i] = grad;
 
-        float wi = particle->w;
-        denom += wi * glm::dot(grad, grad);
+        denom += p->w * glm::dot(grad, grad);
     }
 
-    float alphaTilde = vc.compliance / (dt * dt);
-    denom += alphaTilde;
+    float alpha_tilde = vc.compliance / (dt * dt);
+    denom += alpha_tilde;
 
     if (denom < 1e-6f)
         return;
 
-    float deltaLambda =
-        (-C - alphaTilde * vc.lambda) / denom;
+    float delta_lambda = (-c - alpha_tilde * vc.lambda) / denom;
 
-    vc.lambda += deltaLambda;
+    vc.lambda += delta_lambda;
 
-    for (size_t i = 0; i < N; ++i)
+    for (size_t i = 0; i < size; ++i)
     {
-        Particle *particle = p.get(indices[i]);
+        Particle *p = ps.get(indices[i]);
 
-        if (!particle)
-            return;
-
-        float wi = particle->w;
-
-        particle->pos +=
-            wi * deltaLambda * grads[i];
+        p->pos += p->w * delta_lambda * grads[i];
     }
 }
 

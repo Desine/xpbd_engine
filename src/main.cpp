@@ -88,9 +88,13 @@ void ShowFpsGraph(float newFps)
     static int writePos = 0;
     static int displayOffset = 0;
     static bool scroll = true;
+    static float min_fps = std::numeric_limits<float>::max();
 
     writePos = (writePos + 1) % n;
     hist[writePos] = newFps;
+
+    if (newFps > 0.0f && newFps < min_fps)
+        min_fps = newFps;
 
     if (scroll)
         displayOffset = (writePos + 1) % n;
@@ -100,6 +104,15 @@ void ShowFpsGraph(float newFps)
 
     if (ImGui::Button("toggle fps scroll"))
         scroll = !scroll;
+
+    ImGui::SameLine();
+    if (ImGui::Button("reset min fps"))
+        min_fps = std::numeric_limits<float>::max();
+
+    if (min_fps < std::numeric_limits<float>::max())
+        ImGui::Text("min fps: %.1f", min_fps);
+    else
+        ImGui::Text("min fps: -");
 }
 
 void spawn_many(

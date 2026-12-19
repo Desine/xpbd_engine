@@ -9,38 +9,34 @@
 namespace xpbd
 {
 void solve_angle_constraints(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     AngleConstraintStorage &ac,
     float dt)
 {
     for (size_t i = 0; i < ac.size(); ++i)
-        solve_angle_constraint(p, *ac.at(i), dt);
+        solve_angle_constraint(ps, *ac.at(i), dt);
 }
 
 void solve_angle_constraint(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     AngleConstraint &ac,
     float dt)
 {
-    Particle *particle1 = p.get(ac.id1);
-    Particle *particle2 = p.get(ac.id2);
-    Particle *particle3 = p.get(ac.id3);
-    Particle *particle4 = p.get(ac.id4);
+    Particle *p1 = ps.get(ac.id1);
+    Particle *p2 = ps.get(ac.id2);
+    Particle *p3 = ps.get(ac.id3);
+    Particle *p4 = ps.get(ac.id4);
 
-    if (!particle1 || !particle2 ||
-        !particle3 || !particle4)
+    glm::vec2 dir1 = p2->pos - p1->pos;
+    glm::vec2 dir2 = p4->pos - p3->pos;
+
+    float len_sq_1 = glm::dot(dir1, dir1);
+    float len_sq_2 = glm::dot(dir2, dir2);
+
+    if (len_sq_1 < 1e-6f || len_sq_2 < 1e-6f)
         return;
 
-    glm::vec2 dir1 = particle2->pos - particle1->pos;
-    glm::vec2 dir2 = particle4->pos - particle3->pos;
-
-    float len1_sq = glm::dot(dir1, dir1);
-    float len2_sq = glm::dot(dir2, dir2);
-
-    if (len1_sq < 1e-6f || len2_sq < 1e-6f)
-        return;
-
-    constexpr float TWO_PI = M_PI * 2.0f;
+    constexpr float TWO_PI = glm::two_pi<float>();
 
     float angle_rad = Utils::relative_angle_rad(dir1, dir2);
 
@@ -69,43 +65,38 @@ void solve_angle_constraint(
         return;
     }
 
-    float diffMin = Utils::signed_angle_diff(angle_rad, min_angle);
-    float diffMax = Utils::signed_angle_diff(angle_rad, max_angle);
+    float diff_min = Utils::signed_angle_diff(angle_rad, min_angle);
+    float diff_max = Utils::signed_angle_diff(angle_rad, max_angle);
 
     float C;
 
-    if (std::abs(diffMin) < std::abs(diffMax))
-        C = diffMin;
+    if (std::abs(diff_min) < std::abs(diff_max))
+        C = diff_min;
     else
-        C = diffMax;
+        C = diff_max;
 
-    glm::vec2 grad1 = Utils::perp_ccw(dir1) / len1_sq;
-    glm::vec2 grad2 = Utils::perp_ccw(dir2) / len2_sq;
+    glm::vec2 grad1 = Utils::perp_ccw(dir1) / len_sq_1;
+    glm::vec2 grad2 = Utils::perp_ccw(dir2) / len_sq_2;
 
-    float w1 = particle1->w;
-    float w2 = particle2->w;
-    float w3 = particle3->w;
-    float w4 = particle4->w;
-
-    float alphaTilde = ac.compliance / (dt * dt);
+    float alpha_tilde = ac.compliance / (dt * dt);
 
     float denom =
-        (w1 + w2) * glm::dot(grad1, grad1) +
-        (w3 + w4) * glm::dot(grad2, grad2) +
-        alphaTilde;
+        (p1->w + p2->w) * glm::dot(grad1, grad1) +
+        (p3->w + p4->w) * glm::dot(grad2, grad2) +
+        alpha_tilde;
 
     if (denom < 1e-6f)
         return;
 
     float delta_lambda =
-        (-C - alphaTilde * ac.lambda) / denom;
+        (-C - alpha_tilde * ac.lambda) / denom;
 
     ac.lambda += delta_lambda;
 
-    particle1->pos += w1 * grad1 * delta_lambda;
-    particle2->pos -= w2 * grad1 * delta_lambda;
-    particle3->pos -= w3 * grad2 * delta_lambda;
-    particle4->pos += w4 * grad2 * delta_lambda;
+    p1->pos += p1->w * grad1 * delta_lambda;
+    p2->pos -= p2->w * grad1 * delta_lambda;
+    p3->pos -= p3->w * grad2 * delta_lambda;
+    p4->pos += p4->w * grad2 * delta_lambda;
 }
 
 void reset_angle_constraints_lambdas(

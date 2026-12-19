@@ -50,7 +50,7 @@ struct PointEdgeCollisionConstraint
     float static_friction = 0.0f;
     float kinetic_friction = 0.0f;
     float compliance = 0.0f;
-    float lambdaN = 0.0f;
+    float lambda_n = 0.0f;
     float lambda_t = 0.0f;
     float t = 0.0f;
     glm::vec2 n{0.0f, 0.0f};

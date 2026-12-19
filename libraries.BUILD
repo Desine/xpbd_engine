@@ -1,9 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-config_setting(
-    name = "tracy_enabled",
-    values = {"define": "tracy_enable=true"},
-)
+ENABLE_TRACY = True
 
 
 cc_library(
@@ -50,12 +47,10 @@ cc_library(
 )
 
 
+
 cc_library(
     name = "tracy",
-    srcs = select({
-        ":tracy_enabled": ["public/TracyClient.cpp"],
-        "//conditions:default": [],
-    }),
+    srcs = ["public/TracyClient.cpp"] if ENABLE_TRACY else [],
     hdrs = glob([
         "public/**/*.h",
         "public/**/*.hpp",
@@ -64,18 +59,10 @@ cc_library(
         "public/**/*.cpp",
     ], allow_empty = True),
     includes = ["public"],
-    defines = select({
-        ":tracy_enabled": [
-            "TRACY_ENABLE",
-            #'TRACY_DEFAULT_HOST=\\"127.0.0.1\\"',
-        ],
-        "//conditions:default": [],
-    }),
-    linkopts = select({
-        ":tracy_enabled": ["-pthread", "-ldl"],
-        "//conditions:default": [],
-    }),
+    defines = ["TRACY_ENABLE"] if ENABLE_TRACY else [],
+    linkopts = ["-pthread", "-ldl"] if ENABLE_TRACY else [],
+    alwayslink = True,
     visibility = ["//visibility:public"],
 )
-    
+
     

@@ -13,8 +13,8 @@ namespace
 {
 struct Ctx;
 
-sol::state lua;
-bool lua_initialized = false;
+static thread_local sol::state lua;
+static thread_local bool lua_initialized = false;
 std::unordered_map<std::string, std::filesystem::file_time_type> file_timestamps;
 
 sol::table spawn_impl(Scene &scene, const std::string &file, glm::vec2 pos, std::string name, EntityId parent_id);

@@ -190,8 +190,9 @@ const Data *DenseStorage<Data, Tag>::at(size_t denseIndex) const noexcept
 template <typename Data, typename Tag>
 void DenseStorage<Data, Tag>::reserve(size_t capacity)
 {
-    data.reserve(capacity);
     handles.reserve(capacity);
+    data.reserve(capacity);
+    names.reserve(capacity);
 }
 
 template <typename Data, typename Tag>
@@ -199,6 +200,7 @@ void DenseStorage<Data, Tag>::clear()
 {
     handles.clear();
     data.clear();
+    names.clear();
 }
 
 } // namespace xpbd

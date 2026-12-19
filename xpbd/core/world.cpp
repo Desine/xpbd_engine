@@ -9,6 +9,7 @@
 #include "../solver/collision.hpp"
 #include "scene.hpp"
 
+#include "tracy/Tracy.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -113,60 +114,79 @@ void World::step()
 
     for (size_t sub = 0; sub < substeps; ++sub)
     {
-        iterate(scene.particle_storage, dt, gravity, drag);
-        reset_distance_constraints_lambdas(scene.distance_constraint_storage);
-        reset_rail_constraints_lambdas(scene.rail_constraint_storage);
-        reset_angle_constraints_lambdas(scene.angle_constraint_storage);
-        reset_volume_constraints_lambdas(scene.volume_constraint_storage);
+        {
+            ZoneScopedNC("iterate", tracy::Color::Red);
+            iterate(scene.particle_storage, dt, gravity, drag);
+        }
 
-        solve_distance_constraints(scene.particle_storage, scene.distance_constraint_storage, dt);
-        solve_rail_constraints(scene.particle_storage, scene.rail_constraint_storage, dt);
-        solve_angle_constraints(scene.particle_storage, scene.angle_constraint_storage, dt);
-        solve_volume_constraints(scene.particle_storage, scene.volume_constraint_storage, dt);
-        
-        generate_polygon_collider_aabbs(polygon_colliders_aabbs, scene.particle_storage, scene.polygon_collider_storage);
-        generate_points_collider_aabbs(points_colliders_aabbs, scene.particle_storage, scene.points_collider_storage);
+        {
+            ZoneScopedNC("lambdas", tracy::Color::Green);
+            reset_distance_constraints_lambdas(scene.distance_constraint_storage);
+            reset_rail_constraints_lambdas(scene.rail_constraint_storage);
+            reset_angle_constraints_lambdas(scene.angle_constraint_storage);
+            reset_volume_constraints_lambdas(scene.volume_constraint_storage);
+        }
+
+        {
+            ZoneScopedNC("constraints", tracy::Color::Blue);
+            solve_distance_constraints(scene.particle_storage, scene.distance_constraint_storage, dt);
+            solve_rail_constraints(scene.particle_storage, scene.rail_constraint_storage, dt);
+            solve_angle_constraints(scene.particle_storage, scene.angle_constraint_storage, dt);
+            solve_volume_constraints(scene.particle_storage, scene.volume_constraint_storage, dt);
+        }
+
+        {
+            ZoneScopedNC("aabbs", tracy::Color::Gray);
+            generate_polygon_collider_aabbs(polygon_colliders_aabbs, scene.particle_storage, scene.polygon_collider_storage);
+            generate_points_collider_aabbs(points_colliders_aabbs, scene.particle_storage, scene.points_collider_storage);
+        }
 
         const size_t polygon_count = scene.polygon_collider_storage.size();
         const size_t pointsCount = scene.points_collider_storage.size();
 
-        if (use_spatial_hashing)
         {
-            spatial_hash_aabb.clear();
-            spatial_hash_aabb.prepare(polygon_count);
-            for (size_t i = 0; i < polygon_count; ++i)
-                spatial_hash_aabb.add_aabb(polygon_colliders_aabbs[i], i);
+            ZoneScopedNC("hash", tracy::Color::Yellow);
+            if (use_spatial_hashing)
+            {
+                spatial_hash_aabb.clear();
+                spatial_hash_aabb.prepare(polygon_count);
+                for (size_t i = 0; i < polygon_count; ++i)
+                    spatial_hash_aabb.add_aabb(polygon_colliders_aabbs[i], i);
+            }
         }
 
-        if (polygon_caches.size() != polygon_count)
-            polygon_caches.resize(polygon_count);
-        for (size_t i = 0; i < polygon_count; ++i)
         {
-            const auto *polygon = scene.polygon_collider_storage.at(i);
-            auto &cache = polygon_caches[i];
-            const size_t n = polygon->indices.size();
-
-            cache.positions_size = n;
-            cache.particles.resize(n);
-            cache.positions.resize(n);
-            cache.edges.resize(n);
-            cache.edges_len2.resize(n);
-
-            if (n == 0)
-                continue;
-
-            for (size_t j = 0; j < n; ++j)
+            ZoneScopedNC("cache", tracy::Color::Pink);
+            if (polygon_caches.size() != polygon_count)
+                polygon_caches.resize(polygon_count);
+            for (size_t i = 0; i < polygon_count; ++i)
             {
-                Particle *p = scene.particle_storage.get(polygon->indices[j]);
-                cache.particles[j] = p;
-                cache.positions[j] = p ? p->pos : glm::vec2{0.0f};
-            }
+                const auto *polygon = scene.polygon_collider_storage.at(i);
+                auto &cache = polygon_caches[i];
+                const size_t n = polygon->indices.size();
 
-            for (size_t j = 0; j < n; ++j)
-            {
-                const glm::vec2 edge = cache.positions[(j + 1) % n] - cache.positions[j];
-                cache.edges[j] = edge;
-                cache.edges_len2[j] = glm::dot(edge, edge);
+                cache.positions_size = n;
+                cache.particles.resize(n);
+                cache.positions.resize(n);
+                cache.edges.resize(n);
+                cache.edges_len2.resize(n);
+
+                if (n == 0)
+                    continue;
+
+                for (size_t j = 0; j < n; ++j)
+                {
+                    Particle *p = scene.particle_storage.get(polygon->indices[j]);
+                    cache.particles[j] = p;
+                    cache.positions[j] = p ? p->pos : glm::vec2{0.0f};
+                }
+
+                for (size_t j = 0; j < n; ++j)
+                {
+                    const glm::vec2 edge = cache.positions[(j + 1) % n] - cache.positions[j];
+                    cache.edges[j] = edge;
+                    cache.edges_len2[j] = glm::dot(edge, edge);
+                }
             }
         }
 
@@ -188,50 +208,62 @@ void World::step()
             add_point_edge_collision_constraints(scene.particle_storage, pecc, collision);
         };
 
-        for (size_t i = 0; i < polygon_count + pointsCount; ++i)
         {
-            const bool source_is_polygon = i < polygon_count;
-            const PointsCollider &points = source_is_polygon
-                                               ? *scene.polygon_collider_storage.at(i)
-                                               : *scene.points_collider_storage.at(i - polygon_count);
-            const AABB &points_aabb = source_is_polygon
-                                          ? polygon_colliders_aabbs[i]
-                                          : points_colliders_aabbs[i - polygon_count];
-
-            if (use_spatial_hashing)
+            ZoneScopedNC("detect", tracy::Color::Black);
+            for (size_t i = 0; i < polygon_count + pointsCount; ++i)
             {
-                static thread_local std::vector<size_t> overlapping_aabb_indices;
+                const bool source_is_polygon = i < polygon_count;
+                const PointsCollider &points = source_is_polygon
+                                                   ? *scene.polygon_collider_storage.at(i)
+                                                   : *scene.points_collider_storage.at(i - polygon_count);
+                const AABB &points_aabb = source_is_polygon
+                                              ? polygon_colliders_aabbs[i]
+                                              : points_colliders_aabbs[i - polygon_count];
 
-                if (source_is_polygon)
-                    spatial_hash_aabb.get_overlapping_aabb_indices(overlapping_aabb_indices, points_aabb, i);
-                else
-                    spatial_hash_aabb.get_overlapping_aabb_indices(overlapping_aabb_indices, points_aabb);
-
-                for (size_t target : overlapping_aabb_indices)
-                    add_collision(points, points_aabb, target);
-            }
-            else
-            {
-                for (size_t target = 0; target < polygon_count; ++target)
+                if (use_spatial_hashing)
                 {
-                    if (source_is_polygon && i == target)
-                        continue;
-                    if (!points_aabb.collide(polygon_colliders_aabbs[target]))
-                        continue;
+                    static thread_local std::vector<size_t> overlapping_aabb_indices;
 
-                    add_collision(points, points_aabb, target);
+                    if (source_is_polygon)
+                        spatial_hash_aabb.get_overlapping_aabb_indices(overlapping_aabb_indices, points_aabb, i);
+                    else
+                        spatial_hash_aabb.get_overlapping_aabb_indices(overlapping_aabb_indices, points_aabb);
+
+                    for (size_t target : overlapping_aabb_indices)
+                        add_collision(points, points_aabb, target);
+                }
+                else
+                {
+                    for (size_t target = 0; target < polygon_count; ++target)
+                    {
+                        if (source_is_polygon && i == target)
+                            continue;
+                        if (!points_aabb.collide(polygon_colliders_aabbs[target]))
+                            continue;
+
+                        add_collision(points, points_aabb, target);
+                    }
                 }
             }
         }
 
-        solve_point_edge_collision_constraints(pecc, dt);
-        update_velocities(scene.particle_storage, dt);
-        apply_point_edge_collision_constraints_kinetic_friction(pecc, dt);
+        {
+            ZoneScopedNC("pecc", tracy::Color::White);
+            solve_point_edge_collision_constraints(pecc, dt);
+        }
+
+        {
+            ZoneScopedNC("velocities", tracy::Color::Magenta);
+            update_velocities(scene.particle_storage, dt);
+            apply_point_edge_collision_constraints_kinetic_friction(pecc, dt);
+        }
 
         for (size_t i = 0; i < scene.angular_motor_storage.size(); ++i)
             solve_angularMotor(scene.particle_storage, *scene.angular_motor_storage.at(i), dt);
         for (size_t i = 0; i < scene.angular_servo_storage.size(); ++i)
             solve_angularServo(scene.particle_storage, *scene.angular_servo_storage.at(i), dt);
+
+        FrameMark;
     }
 }
 

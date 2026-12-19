@@ -9,9 +9,9 @@ namespace xpbd
     {
         glm::vec2 grad1;
         glm::vec2 grad2;
-        float invI1;
-        float invI2;
-        float invI;
+        float inv_i1;
+        float inv_i2;
+        float inv_i;
         float angle_rad;
         float omega;
     };

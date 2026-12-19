@@ -6,66 +6,52 @@
 namespace xpbd
 {
 void solve_distance_constraints(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     DistanceConstraintStorage &dc,
     float dt)
 {
     for (size_t i = 0; i < dc.size(); ++i)
-        solve_distance_constraint(p, *dc.at(i), dt);
+        solve_distance_constraint(ps, *dc.at(i), dt);
 }
 
 void solve_distance_constraint(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     DistanceConstraint &dc,
     float dt)
 {
-    Particle *particle1 = p.get(dc.id1);
-    Particle *particle2 = p.get(dc.id2);
+    Particle *p1 = ps.get(dc.id1);
+    Particle *p2 = ps.get(dc.id2);
 
-    if (!particle1 || !particle2)
-        return;
+    const glm::vec2 delta = p1->pos - p2->pos;
 
-    glm::vec2 &p1 = particle1->pos;
-    glm::vec2 &p2 = particle2->pos;
+    const float len2 = glm::dot(delta, delta);
+    const float min_d2 = dc.min_dist * dc.min_dist;
+    const float max_d2 = dc.max_dist * dc.max_dist;
 
-    float w1 = particle1->w;
-    float w2 = particle2->w;
-
-    glm::vec2 delta = p1 - p2;
-    float len = glm::length(delta);
-
-    if (len < 1e-6f)
-        return;
-
-    float C = 0.0f;
-
-    if (len < dc.min_dist)
-        C = len - dc.min_dist;
-    else if (len > dc.max_dist)
-        C = len - dc.max_dist;
-    else
+    if (len2 >= min_d2 && len2 <= max_d2)
     {
         dc.lambda = 0.0f;
         return;
     }
+    if (len2 < 1e-12f)
+        return;
+
+    const float len = std::sqrt(len2);
+    const float c = (len < dc.min_dist) ? (len - dc.min_dist) : (len - dc.max_dist);
 
     glm::vec2 grad = delta / len;
 
     float alpha_tilde = dc.compliance / (dt * dt);
-    float denom = w1 + w2 + alpha_tilde;
+    float denom = p1->w + p2->w + alpha_tilde;
 
-    if (denom < 1e-6f)
-        return;
-
-    float deltaLambda =
-        (-C - alpha_tilde * dc.lambda) / denom;
+    float deltaLambda = (-c - alpha_tilde * dc.lambda) / (denom + 1e-6f);
 
     dc.lambda += deltaLambda;
 
     glm::vec2 correction = deltaLambda * grad;
 
-    p1 += w1 * correction;
-    p2 -= w2 * correction;
+    p1->pos += p1->w * correction;
+    p2->pos -= p2->w * correction;
 }
 
 void reset_distance_constraints_lambdas(

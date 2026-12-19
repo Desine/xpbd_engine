@@ -10,15 +10,15 @@
 namespace xpbd
 {
 bool get_angular_data(
-    const ParticleStorage &p,
-    ParticleId i1, ParticleId i2,
-    ParticleId i3, ParticleId i4,
+    const ParticleStorage &ps,
+    ParticleId id1, ParticleId id2,
+    ParticleId id3, ParticleId id4,
     AngularData &data)
 {
-    const Particle *p1 = p.get(i1);
-    const Particle *p2 = p.get(i2);
-    const Particle *p3 = p.get(i3);
-    const Particle *p4 = p.get(i4);
+    const Particle *p1 = ps.get(id1);
+    const Particle *p2 = ps.get(id2);
+    const Particle *p3 = ps.get(id3);
+    const Particle *p4 = ps.get(id4);
 
     if (!p1 || !p2 || !p3 || !p4)
         return false;
@@ -26,26 +26,21 @@ bool get_angular_data(
     glm::vec2 dir1 = p2->pos - p1->pos;
     glm::vec2 dir2 = p4->pos - p3->pos;
 
-    float len1Sq = glm::dot(dir1, dir1);
-    float len2Sq = glm::dot(dir2, dir2);
+    float len_sq1 = glm::dot(dir1, dir1);
+    float len_sq2 = glm::dot(dir2, dir2);
 
-    if (len1Sq < 1e-6f || len2Sq < 1e-6f)
+    if (len_sq1 < 1e-6f || len_sq2 < 1e-6f)
         return false;
 
-    data.grad1 = Utils::perp_ccw(dir1) / len1Sq;
-    data.grad2 = Utils::perp_ccw(dir2) / len2Sq;
+    data.grad1 = Utils::perp_ccw(dir1) / len_sq1;
+    data.grad2 = Utils::perp_ccw(dir2) / len_sq2;
 
-    data.invI1 =
-        (p1->w + p2->w) *
-        glm::dot(data.grad1, data.grad1);
+    data.inv_i1 = (p1->w + p2->w) * glm::dot(data.grad1, data.grad1);
+    data.inv_i2 = (p3->w + p4->w) * glm::dot(data.grad2, data.grad2);
 
-    data.invI2 =
-        (p3->w + p4->w) *
-        glm::dot(data.grad2, data.grad2);
+    data.inv_i = data.inv_i1 + data.inv_i2;
 
-    data.invI = data.invI1 + data.invI2;
-
-    if (data.invI < 1e-6f)
+    if (data.inv_i < 1e-6f)
         return false;
 
     data.angle_rad = Utils::relative_angle_rad(dir1, dir2);
@@ -56,27 +51,35 @@ bool get_angular_data(
 
     return true;
 }
+bool get_angular_data(const ParticleStorage &ps, const AngularServo &servo, AngularData &data)
+{
+    return get_angular_data(ps, servo.id1, servo.id2, servo.id3, servo.id4, data);
+}
+bool get_angular_data(const ParticleStorage &ps, const AngularMotor &motor, AngularData &data)
+{
+    return get_angular_data(ps, motor.id1, motor.id2, motor.id3, motor.id4, data);
+}
 
 void apply_angular_velocity_correction(
-    ParticleStorage &p,
-    ParticleId i1, ParticleId i2,
-    ParticleId i3, ParticleId i4,
+    ParticleStorage &ps,
+    ParticleId id1, ParticleId id2,
+    ParticleId id3, ParticleId id4,
     float deltaL)
 {
     AngularData data;
 
-    if (!get_angular_data(p, i1, i2, i3, i4, data))
+    if (!get_angular_data(ps, id1, id2, id3, id4, data))
         return;
 
-    Particle *p1 = p.get(i1);
-    Particle *p2 = p.get(i2);
-    Particle *p3 = p.get(i3);
-    Particle *p4 = p.get(i4);
+    Particle *p1 = ps.get(id1);
+    Particle *p2 = ps.get(id2);
+    Particle *p3 = ps.get(id3);
+    Particle *p4 = ps.get(id4);
 
     if (!p1 || !p2 || !p3 || !p4)
         return;
 
-    float lambda = deltaL / data.invI;
+    float lambda = deltaL / data.inv_i;
 
     glm::vec2 correction1 = data.grad1 * lambda;
     glm::vec2 correction2 = data.grad2 * lambda;
@@ -89,37 +92,37 @@ void apply_angular_velocity_correction(
 }
 
 void apply_torque(
-    ParticleStorage &p,
-    ParticleId i1, ParticleId i2,
-    ParticleId i3, ParticleId i4,
+    ParticleStorage &ps,
+    ParticleId id1, ParticleId id2,
+    ParticleId id3, ParticleId id4,
     float torque,
     float dt)
 {
     apply_angular_velocity_correction(
-        p, i1, i2, i3, i4,
+        ps, id1, id2, id3, id4,
         torque * dt);
 }
 
 void solve_angularMotor(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     const AngularMotor &motor,
     float dt)
 {
     AngularData data;
 
     if (!get_angular_data(
-            p,
+            ps,
             motor.id1, motor.id2,
             motor.id3, motor.id4,
             data))
         return;
 
-    constexpr float RPM_TO_RAD = 2.0f * 3.14159265359f / 60.0f;
+    constexpr float RPM_TO_RAD = glm::two_pi<float>() / 60.0f;
 
     float targetOmega = motor.target_rpm * RPM_TO_RAD;
 
     float deltaOmega = targetOmega - data.omega;
-    float deltaL = deltaOmega / data.invI;
+    float deltaL = deltaOmega / data.inv_i;
     float maxImpulse = motor.max_torque * dt;
 
     deltaL = glm::clamp(
@@ -128,21 +131,21 @@ void solve_angularMotor(
         maxImpulse);
 
     apply_angular_velocity_correction(
-        p,
+        ps,
         motor.id1, motor.id2,
         motor.id3, motor.id4,
         deltaL);
 }
 
 void solve_angularServo(
-    ParticleStorage &p,
+    ParticleStorage &ps,
     const AngularServo &servo,
     float dt)
 {
     AngularData data;
 
     if (!get_angular_data(
-            p,
+            ps,
             servo.id1, servo.id2,
             servo.id3, servo.id4,
             data))
@@ -164,7 +167,7 @@ void solve_angularServo(
         servo.max_torque);
 
     apply_torque(
-        p,
+        ps,
         servo.id1, servo.id2,
         servo.id3, servo.id4,
         torque,

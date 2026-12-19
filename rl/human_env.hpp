@@ -264,7 +264,7 @@ public:
         {
             xpbd::AngularData data;
             const auto *s = servos[i];
-            xpbd::get_angular_data(scene.particle_storage, s->id1, s->id2, s->id3, s->id4, data);
+            xpbd::get_angular_data(scene.particle_storage, *s, data);
 
             float angle_err = s->target_angle_rad - data.angle_rad;
             float est_torque = glm::clamp(s->kp * angle_err - s->kd * data.omega, -s->max_torque, s->max_torque);
@@ -432,7 +432,7 @@ public:
         auto read_joint = [&](const xpbd::AngularServo *s, float &ang, float &omg)
         {
             xpbd::AngularData data;
-            xpbd::get_angular_data(scene.particle_storage, s->id1, s->id2, s->id3, s->id4, data);
+            xpbd::get_angular_data(scene.particle_storage, *s, data);
             ang = data.angle_rad;
             omg = data.omega;
         };
@@ -456,7 +456,7 @@ public:
 
         for (const auto &c : world.pecc)
         {
-            float normal_mag = std::abs(c.lambdaN) * inv_weight;
+            float normal_mag = std::abs(c.lambda_n) * inv_weight;
 
             if (c.point == pelvis) obs.grf_pelvis += normal_mag;
             if (c.point == shoulder) obs.grf_shoulder += normal_mag;
@@ -476,7 +476,7 @@ public:
                 glm::vec2 tangent(n.y, -n.x);
 
                 float f_normal = normal_mag;
-                float f_tangent = glm::dot(c.n * c.lambdaN + glm::vec2(-c.n.y, c.n.x) * c.lambda_t, tangent) * inv_weight;
+                float f_tangent = glm::dot(c.n * c.lambda_n + glm::vec2(-c.n.y, c.n.x) * c.lambda_t, tangent) * inv_weight;
                 glm::vec2 local_force(f_tangent, f_normal);
 
                 if (c.point == foot1) obs.grf_foot1 += local_force;

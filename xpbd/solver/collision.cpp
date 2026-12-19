@@ -16,7 +16,7 @@ namespace
 template <typename ColliderStorage>
 void generate_collider_aabbs(
     std::vector<AABB> &out,
-    const ParticleStorage &particle_storage,
+    const ParticleStorage &ps,
     const ColliderStorage &collider_storage)
 {
     out.clear();
@@ -38,7 +38,7 @@ void generate_collider_aabbs(
 
         for (ParticleId id : c->indices)
         {
-            const Particle *particle = particle_storage.get(id);
+            const Particle *particle = ps.get(id);
             if (!particle)
                 continue;
 
@@ -57,22 +57,22 @@ void generate_collider_aabbs(
 
 void generate_polygon_collider_aabbs(
     std::vector<AABB> &out,
-    const ParticleStorage &particle_storage,
+    const ParticleStorage &ps,
     const PolygonColliderStorage &polygon_collider_storage)
 {
-    generate_collider_aabbs(out, particle_storage, polygon_collider_storage);
+    generate_collider_aabbs(out, ps, polygon_collider_storage);
 }
 
 void generate_points_collider_aabbs(
     std::vector<AABB> &out,
-    const ParticleStorage &particle_storage,
+    const ParticleStorage &ps,
     const PointsColliderStorage &points_collider_storage)
 {
-    generate_collider_aabbs(out, particle_storage, points_collider_storage);
+    generate_collider_aabbs(out, ps, points_collider_storage);
 }
 
 void add_point_edge_collision_constraints(
-    ParticleStorage &particle_storage,
+    ParticleStorage &ps,
     std::vector<PointEdgeCollisionConstraint> &out_pecc,
     const PointsPolygonCollision &collision)
 {
@@ -91,7 +91,7 @@ void add_point_edge_collision_constraints(
 
     for (ParticleId id : collision.points)
     {
-        Particle *particle = particle_storage.get(id);
+        Particle *particle = ps.get(id);
         const glm::vec2 &point = particle->pos;
 
         if (!collision.intersection.contains_point(point))
@@ -141,25 +141,25 @@ void solve_point_edge_collision_constraints(
 
     for (auto &c : pecc)
     {
-        glm::vec2 &P = c.point->pos;
-        const glm::vec2 &Pprev = c.point->prev;
-        glm::vec2 &E0 = c.edge1->pos;
-        glm::vec2 &E1 = c.edge2->pos;
-        const glm::vec2 &E0prev = c.edge1->prev;
-        const glm::vec2 &E1prev = c.edge2->prev;
+        glm::vec2 &p = c.point->pos;
+        glm::vec2 &e1 = c.edge1->pos;
+        glm::vec2 &e2 = c.edge2->pos;
+        const glm::vec2 &prev_p = c.point->prev;
+        const glm::vec2 &prev_e1 = c.edge1->prev;
+        const glm::vec2 &prev_e2 = c.edge2->prev;
 
-        const float wp = c.point->w;
-        const float we0 = c.edge1->w;
-        const float we1 = c.edge2->w;
+        const float w_p = c.point->w;
+        const float w_e1 = c.edge1->w;
+        const float w_e2 = c.edge2->w;
 
-        const glm::vec2 edge = E1 - E0;
+        const glm::vec2 edge = e2 - e1;
         const float edge_length_sq = glm::dot(edge, edge);
         if (edge_length_sq < 1e-6f)
             continue;
 
-        c.t = glm::clamp(glm::dot(P - E0, edge) / edge_length_sq, 0.0f, 1.0f);
-        const glm::vec2 closest = E0 + c.t * edge;
-        c.n = P - closest;
+        c.t = glm::clamp(glm::dot(p - e1, edge) / edge_length_sq, 0.0f, 1.0f);
+        const glm::vec2 closest = e1 + c.t * edge;
+        c.n = p - closest;
         const float C = glm::length(c.n);
         if (C < 1e-6f)
             continue;
@@ -170,37 +170,37 @@ void solve_point_edge_collision_constraints(
         const glm::vec2 grad_e0 = -c.n * one_minus_t;
         const glm::vec2 grad_e1 = -c.n * c.t;
 
-        c.w = wp + we0 * one_minus_t * one_minus_t + we1 * c.t * c.t;
+        c.w = w_p + w_e1 * one_minus_t * one_minus_t + w_e2 * c.t * c.t;
         if (c.w < 1e-6f)
             continue;
 
         const float alpha = c.compliance * inv_dt_sq;
-        const float delta_lambda_n = (-C - alpha * c.lambdaN) / (c.w + alpha);
-        c.lambdaN += delta_lambda_n;
+        const float delta_lambda_n = (-C - alpha * c.lambda_n) / (c.w + alpha);
+        c.lambda_n += delta_lambda_n;
 
-        P += wp * delta_lambda_n * grad_p;
-        E0 += we0 * delta_lambda_n * grad_e0;
-        E1 += we1 * delta_lambda_n * grad_e1;
+        p += w_p * delta_lambda_n * grad_p;
+        e1 += w_e1 * delta_lambda_n * grad_e0;
+        e2 += w_e2 * delta_lambda_n * grad_e1;
 
         // Static friction
         const glm::vec2 tangent = Utils::perp_ccw(c.n);
-        const glm::vec2 dp = P - Pprev;
-        const glm::vec2 de0 = E0 - E0prev;
-        const glm::vec2 de1 = E1 - E1prev;
+        const glm::vec2 d_p = p - prev_p;
+        const glm::vec2 d_e1 = e1 - prev_e1;
+        const glm::vec2 d_e2 = e2 - prev_e2;
 
-        const glm::vec2 edge_disp = de0 * one_minus_t + de1 * c.t;
-        const glm::vec2 rel_disp = dp - edge_disp;
+        const glm::vec2 edge_disp = d_e1 * one_minus_t + d_e2 * c.t;
+        const glm::vec2 rel_disp = d_p - edge_disp;
         const float Ct = glm::dot(rel_disp, tangent);
         float delta_lambda_t = -Ct / c.w;
-        const float max_lambda_t = c.static_friction * std::fabs(c.lambdaN);
-        const float old_lambda_ = c.lambda_t;
+        const float max_lambda_t = c.static_friction * std::fabs(c.lambda_n);
+        const float old_lambda_t = c.lambda_t;
 
         c.lambda_t = glm::clamp(c.lambda_t + delta_lambda_t, -max_lambda_t, max_lambda_t);
-        delta_lambda_t = c.lambda_t - old_lambda_;
+        delta_lambda_t = c.lambda_t - old_lambda_t;
 
-        P += wp * delta_lambda_t * tangent;
-        E0 -= we0 * one_minus_t * delta_lambda_t * tangent;
-        E1 -= we1 * c.t * delta_lambda_t * tangent;
+        p += w_p * delta_lambda_t * tangent;
+        e1 -= w_e1 * one_minus_t * delta_lambda_t * tangent;
+        e2 -= w_e2 * c.t * delta_lambda_t * tangent;
     }
 }
 
@@ -212,37 +212,34 @@ void apply_point_edge_collision_constraints_kinetic_friction(
 
     for (const auto &c : pecc)
     {
-        if (!c.point || !c.edge1 || !c.edge2)
-            continue;
-
         if (c.w < 1e-6f)
             continue;
 
-        glm::vec2 &Vp = c.point->vel;
-        glm::vec2 &Ve0 = c.edge1->vel;
-        glm::vec2 &Ve1 = c.edge2->vel;
+        glm::vec2 &v_p = c.point->vel;
+        glm::vec2 &v_e1 = c.edge1->vel;
+        glm::vec2 &v_e2 = c.edge2->vel;
 
-        const float wp = c.point->w;
-        const float we0 = c.edge1->w;
-        const float we1 = c.edge2->w;
+        const float w_p = c.point->w;
+        const float w_e1 = c.edge1->w;
+        const float w_e2 = c.edge2->w;
 
         const float one_minus_t = 1.0f - c.t;
-        const glm::vec2 edge_velocity = Ve0 * one_minus_t + Ve1 * c.t;
-        const glm::vec2 rel_velocity = Vp - edge_velocity;
+        const glm::vec2 v_edge = v_e1 * one_minus_t + v_e2 * c.t;
+        const glm::vec2 v_rel = v_p - v_edge;
 
-        const glm::vec2 vt = rel_velocity - glm::dot(rel_velocity, c.n) * c.n;
+        const glm::vec2 vt = v_rel - glm::dot(v_rel, c.n) * c.n;
         const float vt_length = glm::length(vt);
         if (vt_length < 1e-6f)
             continue;
 
         const glm::vec2 tangent_velocity = vt / vt_length;
-        const float max_impulse = c.kinetic_friction * std::fabs(c.lambdaN) * inv_dt;
+        const float max_impulse = c.kinetic_friction * std::fabs(c.lambda_n) * inv_dt;
         const float impulse = glm::min(vt_length / c.w, max_impulse);
         const glm::vec2 delta_v = -impulse * tangent_velocity;
 
-        Vp += wp * delta_v;
-        Ve0 -= we0 * one_minus_t * delta_v;
-        Ve1 -= we1 * c.t * delta_v;
+        v_p += w_p * delta_v;
+        v_e1 -= w_e1 * one_minus_t * delta_v;
+        v_e2 -= w_e2 * c.t * delta_v;
     }
 }
 } // namespace xpbd
