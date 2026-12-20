@@ -121,8 +121,6 @@ void show_perf_stats(float render_fps, float step_ms, float budget_ms)
         smooth_step_ms += alpha * (step_ms - smooth_step_ms);
     }
 
-    const float smooth_load_pct = (budget_ms > 0.0f) ? (smooth_step_ms / budget_ms) * 100.0f : 0.0f;
-
     write_pos = (write_pos + 1) % n;
     fps_hist[write_pos] = render_fps;
     load_hist[write_pos] = raw_load_pct;
@@ -136,10 +134,7 @@ void show_perf_stats(float render_fps, float step_ms, float budget_ms)
     if (scroll)
         display_offset = (write_pos + 1) % n;
 
-    if (min_render_fps < std::numeric_limits<float>::max())
-        ImGui::Text("Render: %.0f FPS (min: %.0f)", smooth_fps, min_render_fps);
-    else
-        ImGui::Text("Render: %.0f FPS (min: -)", smooth_fps);
+    ImGui::Text("Render: %.0f FPS (min: %.0f)", smooth_fps, min_render_fps);
 
     ImGui::PlotLines("##RenderFPS", fps_hist, static_cast<int>(n), display_offset,
                      "Render FPS", 0.0f, 140.0f, ImVec2(0, 80));
@@ -148,16 +143,21 @@ void show_perf_stats(float render_fps, float step_ms, float budget_ms)
     ImGui::Text("Physics: %.1f/%.1fms", smooth_step_ms, budget_ms);
     ImGui::SameLine(0.0f, 4.0f);
 
+    const float smooth_load_pct = (budget_ms > 0.0f) ? (smooth_step_ms / budget_ms) * 100.0f : 0.0f;
     if (smooth_load_pct > 100.0f)
         ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "(%.0f%%)", smooth_load_pct);
     else
         ImGui::Text("(%.0f%%)", smooth_load_pct);
 
     ImGui::SameLine(0.0f, 4.0f);
-    ImGui::Text("| peak: %.0f ms", max_step_ms);
+    ImGui::Text("| peak: %.1fms", max_step_ms);
+    ImGui::SameLine(0.0f, 0.0f);
 
-    ImGui::PlotLines("##PhysicsLoad", load_hist, static_cast<int>(n), display_offset,
-                     "Physics Load (%)", 0.0f, 120.0f, ImVec2(0, 80));
+    const float peak_load_pct = (budget_ms > 0.0f) ? (max_step_ms / budget_ms) * 100.0f : 0.0f;
+    if (peak_load_pct > 100.0f)
+        ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "(%.0f%%)", peak_load_pct);
+    else
+        ImGui::Text("(%.0f%%)", peak_load_pct);
 
     // Controls
     if (ImGui::Button("Toggle scroll"))
@@ -169,7 +169,7 @@ void show_perf_stats(float render_fps, float step_ms, float budget_ms)
         min_render_fps = std::numeric_limits<float>::max();
         max_step_ms = 0.0f;
     }
-    
+
     ImGui::Separator();
 }
 
@@ -215,6 +215,9 @@ int main()
     sf::Clock clock;
     while (renderer::window.isOpen())
     {
+        const float frame_dt = clock.restart().asSeconds();
+        const float render_fps = (frame_dt > 0.0f) ? (1.0f / frame_dt) : 0.0f;
+
         while (const auto event = renderer::window.pollEvent())
         {
             ImGui::SFML::ProcessEvent(renderer::window, *event);
@@ -321,7 +324,7 @@ int main()
                 // remove_particle
                 if (keyReleased->code == sf::Keyboard::Key::T)
                 {
-                    std::optional<xpbd::ParticleId> id = world.scene.particle_storage.handle_at(6);
+                    std::optional<xpbd::ParticleId> id = world.scene.particle_storage.handle_at(16);
 
                     if (id)
                         world.enqueue_command(xpbd::remove_particle_command{*id});
@@ -343,11 +346,6 @@ int main()
         ImGui::NewFrame();
         ImGui::Begin("Main");
 
-        // В начале каждой итерации while (renderer::window.isOpen())
-        const float frame_dt = clock.restart().asSeconds();
-        const float render_fps = (frame_dt > 0.0f) ? (1.0f / frame_dt) : 0.0f;
-
-        // ... внутри ImGui::Begin("Main") ...
         const float step_ms = static_cast<float>(world.last_step_time.count() * 1000.0);
         const float budget_ms = static_cast<float>(world.delta_tick.count() * 1000.0);
         show_perf_stats(render_fps, step_ms, budget_ms);
