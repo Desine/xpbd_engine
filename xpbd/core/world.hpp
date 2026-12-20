@@ -28,12 +28,13 @@ public:
     Scene scene;
     std::mutex scene_mutex;
 
-    SpatialHashAABB spatial_hash_aabb{3.0f, 512, 16, 128};
-    std::vector<PointEdgeCollisionConstraint> pecc;
-
     std::vector<PolygonCache> polygon_caches;
+    std::vector<PointsCache> points_caches;
     std::vector<AABB> polygon_colliders_aabbs;
     std::vector<AABB> points_colliders_aabbs;
+    SpatialHashAABB spatial_hash_aabb{polygon_colliders_aabbs, 3.0f, 512, 16, 1024};
+    std::vector<size_t> overlapping_aabb_indices;
+    std::vector<PointEdgeCollisionConstraint> pecc;
 
     Scene draw_scene;
     std::mutex draw_scene_mutex;

@@ -1,6 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-ENABLE_TRACY = True
+ENABLE_TRACY = False
 
 
 cc_library(

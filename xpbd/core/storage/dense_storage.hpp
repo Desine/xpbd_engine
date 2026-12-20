@@ -42,6 +42,8 @@ public:
     const Data *at(size_t denseIndex) const noexcept;
     void reserve(size_t capacity);
     void clear();
+
+    void copy_data_from(const DenseStorage &other);
 };
 
 template <typename Data, typename Tag>
@@ -130,7 +132,8 @@ bool DenseStorage<Data, Tag>::remove(Id id)
     if (!handles.remove(id))
         return false;
 
-    if (denseIndex != lastIndex){
+    if (denseIndex != lastIndex)
+    {
         data[denseIndex] = std::move(data[lastIndex]);
         names[denseIndex] = std::move(names[lastIndex]);
     }
@@ -201,6 +204,12 @@ void DenseStorage<Data, Tag>::clear()
     handles.clear();
     data.clear();
     names.clear();
+}
+
+template <typename Data, typename Tag>
+void DenseStorage<Data, Tag>::copy_data_from(const DenseStorage<Data, Tag> &other)
+{
+    data = other.data;
 }
 
 } // namespace xpbd

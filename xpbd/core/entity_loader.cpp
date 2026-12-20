@@ -38,9 +38,9 @@ struct Ctx
         return v;
     }
 
-    sol::table spawn(const std::string &file, glm::vec2 off = {}, std::string name = {})
+    sol::table spawn(const std::string &file_name, glm::vec2 offset = {}, std::string entity_name = {})
     {
-        sol::table exports = spawn_impl(scene, file, origin + off, std::move(name), id);
+        sol::table exports = spawn_impl(scene, file_name, origin + offset, std::move(entity_name), id);
         ent()->children_ids.push_back(exports["entity_id"].get<EntityId>());
         return exports;
     }
@@ -114,15 +114,15 @@ struct Ctx
     }
 };
 
-sol::table spawn_impl(Scene &scene, const std::string &file, glm::vec2 pos, std::string name, EntityId parent_id)
+sol::table spawn_impl(Scene &scene, const std::string &file_name, glm::vec2 pos, std::string entity_name, EntityId parent_id)
 {
-    const auto file_path = std::filesystem::current_path() / "assets/entities" / (file + ".lua");
+    const auto file_path = std::filesystem::current_path() / "assets/entities" / (file_name + ".lua");
     std::error_code ec;
     auto current_time = std::filesystem::last_write_time(file_path, ec);
 
     if (!ec)
     {
-        auto it = file_timestamps.find(file);
+        auto it = file_timestamps.find(file_name);
         if (it != file_timestamps.end() && it->second != current_time)
         {
             sol::table loaded = lua["package"]["loaded"];
@@ -130,11 +130,11 @@ sol::table spawn_impl(Scene &scene, const std::string &file, glm::vec2 pos, std:
                 loaded[mod_name] = sol::lua_nil;
             file_timestamps.clear();
         }
-        file_timestamps[file] = current_time;
+        file_timestamps[file_name] = current_time;
     }
 
     sol::protected_function require = lua["require"];
-    sol::protected_function_result require_result = require(file);
+    sol::protected_function_result require_result = require(file_name);
     if (!require_result.valid())
     {
         sol::error e = require_result;
@@ -144,14 +144,14 @@ sol::table spawn_impl(Scene &scene, const std::string &file, glm::vec2 pos, std:
     sol::table mod = require_result.get<sol::table>();
     sol::protected_function build_fn = mod["build"];
     if (!build_fn.valid())
-        throw std::runtime_error(std::format("Module '{}' has no build(e) function", file));
+        throw std::runtime_error(std::format("Module '{}' has no build(e) function", file_name));
 
     EntityId entity_id = scene.add_entity();
     scene.entity_storage.get(entity_id)->parent_id = parent_id;
 
-    if (name.empty())
-        name = mod.get_or("name", file);
-    scene.entity_storage.set_name(entity_id, name);
+    if (entity_name.empty())
+        entity_name = mod.get_or("name", file_name);
+    scene.entity_storage.set_name(entity_id, entity_name);
 
     sol::protected_function_result build_res = build_fn(Ctx{scene, entity_id, pos});
     if (!build_res.valid())
@@ -185,9 +185,9 @@ void init_lua()
     lua.new_usertype<EntityId>("EntityId");
     lua.new_usertype<Ctx>("Ctx",
                           "id", &Ctx::id,
-                          "spawn", sol::overload([](Ctx &c, const std::string &f)
-                                                 { return c.spawn(f); }, [](Ctx &c, const std::string &f, glm::vec2 off)
-                                                 { return c.spawn(f, off); }, &Ctx::spawn),
+                          "spawn", sol::overload([](Ctx &c, const std::string &file_name)
+                                                 { return c.spawn(file_name); }, [](Ctx &c, const std::string &file_name, glm::vec2 offset)
+                                                 { return c.spawn(file_name, offset); }, &Ctx::spawn),
                           "add_particle", sol::overload([](Ctx &c, glm::vec2 pos, float m)
                                                         { return c.add_particle(pos, m); }, [](Ctx &c, glm::vec2 pos, float m, std::string n)
                                                         { return c.add_particle(pos, m, std::move(n)); }, &Ctx::add_particle),
@@ -208,7 +208,7 @@ void init_lua()
                           "add_angular_servo", &Ctx::add_angular_servo);
 }
 
-EntityId Scene::spawn_entity(const std::string &file_name, const glm::vec2 &position, std::string name, EntityId parent_id)
+EntityId Scene::spawn_entity(const std::string &file_name, const glm::vec2 &position, std::string entity_name, EntityId parent_id)
 {
     const std::string dir = std::filesystem::current_path().generic_string() + "/assets/entities";
     if (file_name.empty()) return {};
@@ -217,7 +217,7 @@ EntityId Scene::spawn_entity(const std::string &file_name, const glm::vec2 &posi
 
     try
     {
-        sol::table exports = spawn_impl(*this, file_name, position, std::move(name), parent_id);
+        sol::table exports = spawn_impl(*this, file_name, position, std::move(entity_name), parent_id);
         return exports["entity_id"].get<EntityId>();
     }
     catch (const std::exception &e)

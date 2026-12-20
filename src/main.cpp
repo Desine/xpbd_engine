@@ -11,43 +11,50 @@
 #include <vector>
 #include "tracy/Tracy.hpp"
 
-void add_scene_to_draw(xpbd::Scene draw_scene, size_t times = 1)
+void add_scene_to_draw(const xpbd::Scene &draw_scene, size_t times = 1)
 {
     if (times < 1) times = 1;
-    const float angleStep = 2.0f * float(M_PI) / times;
+    const float angle_step = 2.0f * float(M_PI) / times;
     const float thickness = 0.005f;
-    const float circleSize = 0.03f;
+    const float circle_size = 0.03f;
+
+    const xpbd::PointsCollider *pc;
+    const xpbd::Particle *p1;
+    const xpbd::Particle *p2;
 
     renderer::set_color(sf::Color::Red);
 
     for (size_t i = 0; i < draw_scene.particle_storage.size(); i++)
-        if (xpbd::Particle *p = draw_scene.particle_storage.at(i))
-            for (size_t t = 0; t < times; ++t)
-            {
-                const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
-                renderer::add_circle(p->pos + offset, circleSize);
-            }
+    {
+        p1 = draw_scene.particle_storage.at(i);
+        if (!p1) continue;
+        for (size_t t = 0; t < times; ++t)
+        {
+            const glm::vec2 offset = thickness * glm::vec2(cosf(t * angle_step), sinf(t * angle_step));
+            renderer::add_circle(p1->pos + offset, circle_size);
+        }
+    }
 
     for (size_t i = 0; i < draw_scene.distance_constraint_storage.size(); i++)
     {
-        xpbd::DistanceConstraint *dc = draw_scene.distance_constraint_storage.at(i);
+        const xpbd::DistanceConstraint *dc = draw_scene.distance_constraint_storage.at(i);
         if (!dc) continue;
 
-        xpbd::Particle *p1 = draw_scene.particle_storage.get(dc->id1);
-        xpbd::Particle *p2 = draw_scene.particle_storage.get(dc->id2);
-        if (p1 && p1)
-            for (size_t t = 0; t < times; ++t)
-            {
-                const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
-                renderer::add_line(p1->pos + offset, p2->pos + offset);
-            }
+        p1 = draw_scene.particle_storage.get(dc->id1);
+        p2 = draw_scene.particle_storage.get(dc->id2);
+        if (!p1 || !p2) continue;
+        for (size_t t = 0; t < times; ++t)
+        {
+            const glm::vec2 offset = thickness * glm::vec2(cosf(t * angle_step), sinf(t * angle_step));
+            renderer::add_line(p1->pos + offset, p2->pos + offset);
+        }
     }
 
     renderer::set_color(sf::Color::Green);
 
     for (size_t i = 0; i < draw_scene.polygon_collider_storage.size(); i++)
     {
-        xpbd::PointsCollider *pc = draw_scene.polygon_collider_storage.at(i);
+        pc = draw_scene.polygon_collider_storage.at(i);
         if (!pc) continue;
 
         std::vector<glm::vec2> points;
@@ -55,11 +62,13 @@ void add_scene_to_draw(xpbd::Scene draw_scene, size_t times = 1)
 
         for (size_t t = 0; t < times; ++t)
         {
-            const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
+            const glm::vec2 offset = thickness * glm::vec2(cosf(t * angle_step), sinf(t * angle_step));
 
             for (auto id : pc->indices)
-                if (xpbd::Particle *p = draw_scene.particle_storage.get(id))
-                    points.emplace_back(p->pos + offset);
+            {
+                p1 = draw_scene.particle_storage.get(id);
+                points.emplace_back(p1->pos + offset);
+            }
 
             renderer::add_segmented_loop(points);
             points.clear();
@@ -68,51 +77,100 @@ void add_scene_to_draw(xpbd::Scene draw_scene, size_t times = 1)
 
     for (size_t i = 0; i < draw_scene.points_collider_storage.size(); i++)
     {
-        xpbd::PointsCollider *pc = draw_scene.points_collider_storage.at(i);
+        pc = draw_scene.points_collider_storage.at(i);
         if (!pc) continue;
 
         for (auto id : pc->indices)
-            if (xpbd::Particle *p = draw_scene.particle_storage.get(id))
-                for (size_t t = 0; t < times; ++t)
-                {
-                    const glm::vec2 offset = thickness * glm::vec2(cosf(t * angleStep), sinf(t * angleStep));
-                    renderer::add_circle(p->pos + offset, circleSize);
-                }
+        {
+            p1 = draw_scene.particle_storage.get(id);
+            for (size_t t = 0; t < times; ++t)
+            {
+                const glm::vec2 offset = thickness * glm::vec2(cosf(t * angle_step), sinf(t * angle_step));
+                renderer::add_circle(p1->pos + offset, circle_size);
+            }
+        }
     }
 }
 
-void ShowFpsGraph(float newFps)
+void show_perf_stats(float render_fps, float step_ms, float budget_ms)
 {
-    const size_t n = 120;
-    static float hist[n] = {0};
-    static int writePos = 0;
-    static int displayOffset = 0;
+    constexpr size_t n = 120;
+    static float fps_hist[n] = {0.0f};
+    static float load_hist[n] = {0.0f};
+    static int write_pos = 0;
+    static int display_offset = 0;
     static bool scroll = true;
-    static float min_fps = std::numeric_limits<float>::max();
 
-    writePos = (writePos + 1) % n;
-    hist[writePos] = newFps;
+    static float min_render_fps = std::numeric_limits<float>::max();
+    static float max_step_ms = 0.0f;
 
-    if (newFps > 0.0f && newFps < min_fps)
-        min_fps = newFps;
+    static float smooth_fps = 0.0f;
+    static float smooth_step_ms = 0.0f;
+
+    const float raw_load_pct = (budget_ms > 0.0f) ? (step_ms / budget_ms) * 100.0f : 0.0f;
+
+    constexpr float alpha = 0.08f;
+    if (smooth_fps == 0.0f)
+    {
+        smooth_fps = render_fps;
+        smooth_step_ms = step_ms;
+    }
+    else
+    {
+        smooth_fps += alpha * (render_fps - smooth_fps);
+        smooth_step_ms += alpha * (step_ms - smooth_step_ms);
+    }
+
+    const float smooth_load_pct = (budget_ms > 0.0f) ? (smooth_step_ms / budget_ms) * 100.0f : 0.0f;
+
+    write_pos = (write_pos + 1) % n;
+    fps_hist[write_pos] = render_fps;
+    load_hist[write_pos] = raw_load_pct;
+
+    if (render_fps > 0.0f && render_fps < min_render_fps)
+        min_render_fps = render_fps;
+
+    if (step_ms > max_step_ms)
+        max_step_ms = step_ms;
 
     if (scroll)
-        displayOffset = (writePos + 1) % n;
+        display_offset = (write_pos + 1) % n;
 
-    ImGui::PlotLines("FPS", hist, (int)n, displayOffset,
-                     nullptr, 0.0f, 60.0f, ImVec2(0, 150));
+    if (min_render_fps < std::numeric_limits<float>::max())
+        ImGui::Text("Render: %.0f FPS (min: %.0f)", smooth_fps, min_render_fps);
+    else
+        ImGui::Text("Render: %.0f FPS (min: -)", smooth_fps);
 
-    if (ImGui::Button("toggle fps scroll"))
+    ImGui::PlotLines("##RenderFPS", fps_hist, static_cast<int>(n), display_offset,
+                     "Render FPS", 0.0f, 140.0f, ImVec2(0, 80));
+
+    // Physics
+    ImGui::Text("Physics: %.1f/%.1fms", smooth_step_ms, budget_ms);
+    ImGui::SameLine(0.0f, 4.0f);
+
+    if (smooth_load_pct > 100.0f)
+        ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "(%.0f%%)", smooth_load_pct);
+    else
+        ImGui::Text("(%.0f%%)", smooth_load_pct);
+
+    ImGui::SameLine(0.0f, 4.0f);
+    ImGui::Text("| peak: %.0f ms", max_step_ms);
+
+    ImGui::PlotLines("##PhysicsLoad", load_hist, static_cast<int>(n), display_offset,
+                     "Physics Load (%)", 0.0f, 120.0f, ImVec2(0, 80));
+
+    // Controls
+    if (ImGui::Button("Toggle scroll"))
         scroll = !scroll;
 
     ImGui::SameLine();
-    if (ImGui::Button("reset min fps"))
-        min_fps = std::numeric_limits<float>::max();
-
-    if (min_fps < std::numeric_limits<float>::max())
-        ImGui::Text("min fps: %.1f", min_fps);
-    else
-        ImGui::Text("min fps: -");
+    if (ImGui::Button("Reset peaks"))
+    {
+        min_render_fps = std::numeric_limits<float>::max();
+        max_step_ms = 0.0f;
+    }
+    
+    ImGui::Separator();
 }
 
 void spawn_many(
@@ -157,7 +215,6 @@ int main()
     sf::Clock clock;
     while (renderer::window.isOpen())
     {
-        // FrameMark;
         while (const auto event = renderer::window.pollEvent())
         {
             ImGui::SFML::ProcessEvent(renderer::window, *event);
@@ -286,9 +343,14 @@ int main()
         ImGui::NewFrame();
         ImGui::Begin("Main");
 
-        float dt = world.last_step_time.count();
-        float fps = (dt > 0.0f) ? (1.0f / dt) : 0.0f;
-        ShowFpsGraph(fps);
+        // В начале каждой итерации while (renderer::window.isOpen())
+        const float frame_dt = clock.restart().asSeconds();
+        const float render_fps = (frame_dt > 0.0f) ? (1.0f / frame_dt) : 0.0f;
+
+        // ... внутри ImGui::Begin("Main") ...
+        const float step_ms = static_cast<float>(world.last_step_time.count() * 1000.0);
+        const float budget_ms = static_cast<float>(world.delta_tick.count() * 1000.0);
+        show_perf_stats(render_fps, step_ms, budget_ms);
 
         static bool draw = true;
         if (ImGui::Button(draw ? "turn off: draw" : "turn on: draw"))
@@ -322,11 +384,13 @@ int main()
         renderer::window.clear();
         if (draw)
         {
-            ZoneScoped;
             if (world.new_frame.exchange(false))
             {
                 std::lock_guard<std::mutex> lk(world.draw_scene_mutex);
-                std::swap(draw_scene, world.draw_scene);
+                if (draw_scene.topology_version != world.draw_scene.topology_version)
+                    draw_scene = world.draw_scene;
+                else
+                    draw_scene.particle_storage.copy_data_from(world.draw_scene.particle_storage);
             }
             add_scene_to_draw(draw_scene, draw_thickness);
             renderer::draw();

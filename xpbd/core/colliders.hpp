@@ -17,24 +17,26 @@ struct PointsCollider
     uint32_t layer;
     uint32_t mask;
 };
-struct PolygonCache
+
+struct PointsCache
 {
     size_t positions_size = 0;
     std::vector<Particle *> particles;
     std::vector<glm::vec2> positions;
+};
+struct PolygonCache : PointsCache
+{
     std::vector<glm::vec2> edges;
     std::vector<float> edges_len2;
 };
-
 struct PointsPolygonCollision
 {
-    const std::vector<ParticleId> &points;
-    const std::vector<ParticleId> &polygon;
+    const PointsCache &points_cache;
+    const PolygonCache &polygon_cache;
     float static_friction;
     float kinetic_friction;
     float compliance;
-    const AABB intersection;
-    const PolygonCache &cache;
+    AABB intersection;
 };
 struct PointEdgeCollision
 {

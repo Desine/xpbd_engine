@@ -13,17 +13,17 @@ struct AABB
     float l, r, b, t;
     uint32_t layer, mask;
 
-    bool intersects(const AABB &other) const noexcept
+    inline bool intersects(const AABB &other) const noexcept
     {
         return !(r < other.l || l > other.r || t < other.b || b > other.t);
     }
-    bool layer_mask_collide(const AABB &other) const noexcept
+    inline bool layer_mask_collide(const AABB &other) const noexcept
     {
         return (mask & other.layer) || (other.mask & layer);
     }
     bool collide(const AABB &other) const noexcept
     {
-        return intersects(other) && layer_mask_collide(other);
+        return layer_mask_collide(other) && intersects(other);
     }
 
     AABB get_intersection(const AABB &o) const noexcept
@@ -45,8 +45,8 @@ struct AABB
 class SpatialHashAABB
 {
 public:
-    float invCellSize;
-    size_t tableMask;
+    float inv_cell_size;
+    size_t table_mask;
 
     struct Bucket
     {
@@ -55,23 +55,22 @@ public:
     };
 
     std::vector<Bucket> buckets;
-    std::vector<AABB> aabbs;
-    
+
     mutable std::vector<uint32_t> query_stamp;
     mutable uint32_t current_query = 0;
     uint32_t current_gen = 1;
 
     // tableSize ОБЯЗАТЕЛЬНО степень двойки, например: 1024, 2048, 4096
-    explicit SpatialHashAABB(float cellSize = 5.0f, size_t tableSize = 2048, size_t bucketReserve = 32, size_t maxObjectsReserve = 512)
-        : invCellSize(1.0f / cellSize), tableMask(tableSize - 1)
+    explicit SpatialHashAABB(std::vector<AABB> &polygon_colliders_aabbs, float cell_size = 4.0f, size_t table_size = 2048, size_t bucket_reserve = 32, size_t max_objects_reserve = 512)
+        : inv_cell_size(1.0f / cell_size), table_mask(table_size - 1)
     {
-        buckets.resize(tableSize);
+        buckets.resize(table_size);
         for (auto &b : buckets)
         {
-            b.ids.reserve(bucketReserve);
+            b.ids.reserve(bucket_reserve);
         }
-        aabbs.reserve(maxObjectsReserve);
-        query_stamp.reserve(maxObjectsReserve);
+        polygon_colliders_aabbs.reserve(max_objects_reserve);
+        query_stamp.reserve(max_objects_reserve);
     }
 
     void clear() noexcept
@@ -87,24 +86,14 @@ public:
 
     void prepare(size_t max_aabbs)
     {
-        if (aabbs.size() < max_aabbs)
-        {
-            aabbs.resize(max_aabbs);
+        if (query_stamp.size() < max_aabbs)
             query_stamp.resize(max_aabbs, 0);
-        }
     }
 
-    void add_aabb(const AABB &aabb, size_t polygon_index)
+    void add_aabb(const std::vector<AABB> &polygon_colliders_aabbs, size_t polygon_index)
     {
-        if (polygon_index >= aabbs.size())
-        {
-            aabbs.resize(polygon_index + 1);
-            query_stamp.resize(polygon_index + 1, 0);
-        }
-        aabbs[polygon_index] = aabb;
-
         int startX, endX, startY, endY;
-        get_cell_range(aabb, startX, endX, startY, endY);
+        get_cell_range(polygon_colliders_aabbs[polygon_index], startX, endX, startY, endY);
 
         for (int cy = startY; cy <= endY; ++cy)
         {
@@ -121,7 +110,7 @@ public:
         }
     }
 
-    void get_overlapping_aabb_indices(std::vector<size_t> &out, const AABB &aabb, size_t exclude_index = -1) const
+    void get_overlapping_aabb_indices(std::vector<size_t> &out, const std::vector<AABB> &polygon_colliders_aabbs, const AABB &aabb, size_t exclude_index = -1) const
     {
         out.clear();
         next_query_stamp();
@@ -141,12 +130,11 @@ public:
                 {
                     if (id == exclude_index || query_stamp[id] == current_query)
                         continue;
+
                     query_stamp[id] = current_query;
 
-                    if (aabb.collide(aabbs[id]))
-                    {
+                    if (aabb.collide(polygon_colliders_aabbs[id]))
                         out.push_back(id);
-                    }
                 }
             }
         }
@@ -157,17 +145,23 @@ private:
     {
         // Классический пространственный хеш Тёшнера (Teschner) для 2D
         const uint32_t h = (static_cast<uint32_t>(x) * 73856093u) ^ (static_cast<uint32_t>(y) * 19349663u);
-        return static_cast<size_t>(h) & tableMask;
+        return static_cast<size_t>(h) & table_mask;
+    }
+
+    static inline int fast_floor(float x) noexcept
+    {
+        const int i = static_cast<int>(x);
+        return i - (x < static_cast<float>(i));
     }
 
     inline void get_cell_range(const AABB &aabb,
                                int &startX, int &endX,
                                int &startY, int &endY) const noexcept
     {
-        startX = static_cast<int>(std::floor(aabb.l * invCellSize));
-        endX = static_cast<int>(std::floor(aabb.r * invCellSize));
-        startY = static_cast<int>(std::floor(aabb.b * invCellSize));
-        endY = static_cast<int>(std::floor(aabb.t * invCellSize));
+        startX = fast_floor(aabb.l * inv_cell_size);
+        endX = fast_floor(aabb.r * inv_cell_size);
+        startY = fast_floor(aabb.b * inv_cell_size);
+        endY = fast_floor(aabb.t * inv_cell_size);
     }
 
     inline void next_query_stamp() const noexcept

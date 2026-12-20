@@ -13,86 +13,154 @@ namespace xpbd
 
 namespace
 {
-template <typename ColliderStorage>
-void generate_collider_aabbs(
-    std::vector<AABB> &out,
-    const ParticleStorage &ps,
-    const ColliderStorage &collider_storage)
+AABB compute_aabb_from_positions(const std::vector<glm::vec2> &positions, uint32_t layer, uint32_t mask) noexcept
 {
-    out.clear();
-    out.reserve(collider_storage.size());
+    AABB current{
+        std::numeric_limits<float>::max(),
+        -std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::max(),
+        -std::numeric_limits<float>::max(),
+        layer,
+        mask};
 
-    for (size_t i = 0; i < collider_storage.size(); ++i)
+    for (const glm::vec2 &pos : positions)
     {
-        const PointsCollider *c = collider_storage.at(i);
-        if (!c)
-            continue;
-
-        AABB current;
-        current.l = std::numeric_limits<float>::max();
-        current.r = -std::numeric_limits<float>::max();
-        current.b = std::numeric_limits<float>::max();
-        current.t = -std::numeric_limits<float>::max();
-        current.layer = c->layer;
-        current.mask = c->mask;
-
-        for (ParticleId id : c->indices)
-        {
-            const Particle *particle = ps.get(id);
-            if (!particle)
-                continue;
-
-            const glm::vec2 &pos = particle->pos;
-
-            current.l = std::min(current.l, pos.x);
-            current.r = std::max(current.r, pos.x);
-            current.b = std::min(current.b, pos.y);
-            current.t = std::max(current.t, pos.y);
-        }
-
-        out.emplace_back(current);
+        current.l = std::min(current.l, pos.x);
+        current.r = std::max(current.r, pos.x);
+        current.b = std::min(current.b, pos.y);
+        current.t = std::max(current.t, pos.y);
     }
+
+    return current;
 }
 } // namespace
 
-void generate_polygon_collider_aabbs(
-    std::vector<AABB> &out,
-    const ParticleStorage &ps,
-    const PolygonColliderStorage &polygon_collider_storage)
+void prepare_polygon_colliders(
+    std::vector<AABB> &out_aabbs,
+    std::vector<PolygonCache> &out_caches,
+    SpatialHashAABB *optional_spatial_hash,
+    ParticleStorage &ps,
+    const PolygonColliderStorage &polygon_storage)
 {
-    generate_collider_aabbs(out, ps, polygon_collider_storage);
+    const size_t polygon_count = polygon_storage.size();
+    out_aabbs.resize(polygon_count);
+    if (out_caches.size() != polygon_count)
+        out_caches.resize(polygon_count);
+
+    if (optional_spatial_hash)
+    {
+        optional_spatial_hash->clear();
+        optional_spatial_hash->prepare(polygon_count);
+    }
+
+    for (size_t i = 0; i < polygon_count; ++i)
+    {
+        const PointsCollider *polygon = polygon_storage.at(i);
+        auto &cache = out_caches[i];
+        const size_t n = polygon ? polygon->indices.size() : 0;
+
+        cache.positions_size = n;
+        cache.particles.resize(n);
+        cache.positions.resize(n);
+        cache.edges.resize(n);
+        cache.edges_len2.resize(n);
+
+        if (n == 0)
+        {
+            out_aabbs[i] = AABB{};
+            continue;
+        }
+
+        for (size_t j = 0; j < n; ++j)
+        {
+            Particle *p = ps.get(polygon->indices[j]);
+            cache.particles[j] = p;
+            cache.positions[j] = p ? p->pos : glm::vec2{0.0f};
+        }
+
+        for (size_t j = 0; j < n; ++j)
+        {
+            const glm::vec2 edge = cache.positions[(j + 1) % n] - cache.positions[j];
+            cache.edges[j] = edge;
+            cache.edges_len2[j] = 1e-12f + glm::dot(edge, edge);
+        }
+
+        const AABB aabb = compute_aabb_from_positions(cache.positions, polygon->layer, polygon->mask);
+        out_aabbs[i] = aabb;
+
+        if (optional_spatial_hash)
+            optional_spatial_hash->add_aabb(out_aabbs, i);
+    }
 }
 
-void generate_points_collider_aabbs(
-    std::vector<AABB> &out,
-    const ParticleStorage &ps,
-    const PointsColliderStorage &points_collider_storage)
+void prepare_points_colliders(
+    std::vector<AABB> &out_aabbs,
+    std::vector<PointsCache> &out_caches,
+    ParticleStorage &ps,
+    const PointsColliderStorage &points_storage)
 {
-    generate_collider_aabbs(out, ps, points_collider_storage);
+    const size_t points_count = points_storage.size();
+    out_aabbs.resize(points_count);
+    if (out_caches.size() != points_count)
+        out_caches.resize(points_count);
+
+    for (size_t i = 0; i < points_count; ++i)
+    {
+        const PointsCollider *collider = points_storage.at(i);
+        auto &cache = out_caches[i];
+        const size_t n = collider ? collider->indices.size() : 0;
+
+        cache.positions_size = n;
+        cache.particles.resize(n);
+        cache.positions.resize(n);
+
+        if (n == 0)
+        {
+            out_aabbs[i] = AABB{};
+            continue;
+        }
+
+        for (size_t j = 0; j < n; ++j)
+        {
+            Particle *p = ps.get(collider->indices[j]);
+            cache.particles[j] = p;
+            cache.positions[j] = p ? p->pos : glm::vec2{0.0f};
+        }
+
+        out_aabbs[i] = compute_aabb_from_positions(cache.positions, collider->layer, collider->mask);
+    }
 }
 
 void add_point_edge_collision_constraints(
-    ParticleStorage &ps,
     std::vector<PointEdgeCollisionConstraint> &out_pecc,
     const PointsPolygonCollision &collision)
 {
-    const auto &cache = collision.cache;
-    const size_t n = cache.positions_size;
+    const auto &poly_cache = collision.polygon_cache;
+    const auto &pts_cache = collision.points_cache;
 
-    if (n == 0 || collision.points.empty())
+    const size_t n = poly_cache.positions_size;
+    const size_t m = pts_cache.positions_size;
+
+    if (n == 0 || m == 0)
         return;
 
-    const auto &polygon_positions = cache.positions;
-    const auto &edges = cache.edges;
-    const auto &edges_len2 = cache.edges_len2;
-    const auto &poly_particles = cache.particles;
+    const auto &polygon_positions = poly_cache.positions;
+    const auto &edges = poly_cache.edges;
+    const auto &edges_len2 = poly_cache.edges_len2;
+    const auto &poly_particles = poly_cache.particles;
 
-    out_pecc.reserve(out_pecc.size() + collision.points.size());
+    const auto &point_positions = pts_cache.positions;
+    const auto &point_particles = pts_cache.particles;
 
-    for (ParticleId id : collision.points)
+    out_pecc.reserve(out_pecc.size() + m);
+
+    for (size_t k = 0; k < m; ++k)
     {
-        Particle *particle = ps.get(id);
-        const glm::vec2 &point = particle->pos;
+        Particle *particle = point_particles[k];
+        if (!particle)
+            continue;
+
+        const glm::vec2 &point = point_positions[k];
 
         if (!collision.intersection.contains_point(point))
             continue;
@@ -105,9 +173,6 @@ void add_point_edge_collision_constraints(
 
         for (size_t i = 0; i < n; ++i)
         {
-            if (edges_len2[i] < 1e-12f)
-                continue;
-
             const glm::vec2 to_point = point - polygon_positions[i];
             const float t = glm::clamp(glm::dot(to_point, edges[i]) / edges_len2[i], 0.0f, 1.0f);
             const glm::vec2 closest = polygon_positions[i] + edges[i] * t;
@@ -151,16 +216,12 @@ void solve_point_edge_collision_constraints(
         const float w_e2 = c.edge2->w;
 
         const glm::vec2 edge = e2 - e1;
-        const float edge_length_sq = glm::dot(edge, edge);
-        if (edge_length_sq < 1e-6f)
-            continue;
+        const float edge_length_sq = 1e-6f + glm::dot(edge, edge);
 
         c.t = glm::clamp(glm::dot(p - e1, edge) / edge_length_sq, 0.0f, 1.0f);
         const glm::vec2 closest = e1 + c.t * edge;
         c.n = p - closest;
-        const float C = glm::length(c.n);
-        if (C < 1e-6f)
-            continue;
+        const float C = 1e-6f + glm::length(c.n);
         c.n /= C;
 
         const float one_minus_t = 1.0f - c.t;
@@ -168,9 +229,7 @@ void solve_point_edge_collision_constraints(
         const glm::vec2 grad_e0 = -c.n * one_minus_t;
         const glm::vec2 grad_e1 = -c.n * c.t;
 
-        c.w = w_p + w_e1 * one_minus_t * one_minus_t + w_e2 * c.t * c.t;
-        if (c.w < 1e-6f)
-            continue;
+        c.w = 1e-6f + w_p + w_e1 * one_minus_t * one_minus_t + w_e2 * c.t * c.t;
 
         const float alpha = c.compliance * inv_dt2;
         const float delta_lambda_n = (-C - alpha * c.lambda_n) / (c.w + alpha);
@@ -208,9 +267,6 @@ void apply_point_edge_collision_constraints_kinetic_friction(
 {
     for (const auto &c : pecc)
     {
-        if (c.w < 1e-6f)
-            continue;
-
         glm::vec2 &v_p = c.point->vel;
         glm::vec2 &v_e1 = c.edge1->vel;
         glm::vec2 &v_e2 = c.edge2->vel;
@@ -224,9 +280,7 @@ void apply_point_edge_collision_constraints_kinetic_friction(
         const glm::vec2 v_rel = v_p - v_edge;
 
         const glm::vec2 vt = v_rel - glm::dot(v_rel, c.n) * c.n;
-        const float vt_length = glm::length(vt);
-        if (vt_length < 1e-6f)
-            continue;
+        const float vt_length = 1e-6f + glm::length(vt);
 
         const glm::vec2 tangent_velocity = vt / vt_length;
         const float max_impulse = c.kinetic_friction * std::fabs(c.lambda_n) * inv_dt;

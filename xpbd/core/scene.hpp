@@ -2,6 +2,7 @@
 #include "storage/component_storage.hpp"
 #include "storage/handles.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -16,6 +17,8 @@ enum class EntityRemoveMode
 };
 struct Scene
 {
+    size_t topology_version = 0;
+
     EntityStorage entity_storage;
     ParticleStorage particle_storage;
 

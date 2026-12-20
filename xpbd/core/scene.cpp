@@ -82,6 +82,7 @@ ParticleId Scene::add_particle(
         vel,
         mass > 0.0f ? 1.0f / mass : 0.0f};
 
+    topology_version++;
     return particle_storage.create(std::move(particle));
 }
 bool Scene::remove_particle(ParticleId id)
@@ -105,11 +106,13 @@ bool Scene::remove_particle(ParticleId id)
     remove_matching(angular_servo_storage, [id](const AngularServo &s)
                     { return s.id1 == id || s.id2 == id || s.id3 == id || s.id4 == id; });
 
+    topology_version++;
     return particle_storage.remove(id);
 }
 
 EntityId Scene::add_entity()
 {
+    topology_version++;
     return entity_storage.create();
 }
 bool Scene::remove_entity(EntityId id, EntityRemoveMode mode)
@@ -175,6 +178,7 @@ bool Scene::remove_entity(EntityId id, EntityRemoveMode mode)
             parent_entity->children_ids.erase(it);
     }
 
+    topology_version++;
     return entity_storage.remove(id);
 }
 
@@ -190,6 +194,7 @@ DistanceConstraintId Scene::add_distance_constraint(
 
     float distance = glm::distance(p1->pos, p2->pos);
 
+    topology_version++;
     return add_distance_constraint(
         id1, id2, compliance, distance, distance);
 }
@@ -210,10 +215,13 @@ DistanceConstraintId Scene::add_distance_constraint(
     dc.min_dist = min_dist;
     dc.max_dist = max_dist;
     dc.compliance = compliance;
+
+    topology_version++;
     return distance_constraint_storage.create(std::move(dc));
 }
 bool Scene::remove_distance_constraint(DistanceConstraintId id)
 {
+    topology_version++;
     return distance_constraint_storage.remove(id);
 }
 
@@ -239,11 +247,14 @@ RailConstraintId Scene::add_rail_constraint(
     rc.end_offset = end_offset;
     rc.compliance_along = compliance_along;
     rc.compliance_perp = compliance_perp;
+
+    topology_version++;
     return rail_constraint_storage.create(std::move(rc));
 }
 
 bool Scene::remove_rail_constraint(RailConstraintId id)
 {
+    topology_version++;
     return rail_constraint_storage.remove(id);
 }
 
@@ -266,6 +277,7 @@ AngleConstraintId Scene::add_angle_constraint(
 
     float angle = Utils::relative_angle_rad(a, b);
 
+    topology_version++;
     return add_angle_constraint(
         id1, id2, id3, id4,
         compliance, angle, angle);
@@ -293,10 +305,13 @@ AngleConstraintId Scene::add_angle_constraint(
     ac.min_angle_rad = min_angle_rad;
     ac.max_angle_rad = max_angle_rad;
     ac.compliance = compliance;
+
+    topology_version++;
     return angle_constraint_storage.create(std::move(ac));
 }
 bool Scene::remove_angle_constraint(AngleConstraintId id)
 {
+    topology_version++;
     return angle_constraint_storage.remove(id);
 }
 
@@ -314,6 +329,7 @@ VolumeConstraintId Scene::add_volume_constraint(
 
     float volume = polygon_area(particle_storage, indices);
 
+    topology_version++;
     return add_volume_constraint(indices, compliance, rest_pressure, volume);
 }
 VolumeConstraintId Scene::add_volume_constraint(
@@ -334,10 +350,13 @@ VolumeConstraintId Scene::add_volume_constraint(
     vc.volume = volume;
     vc.rest_pressure = rest_pressure;
     vc.compliance = compliance;
+
+    topology_version++;
     return volume_constraint_storage.create(std::move(vc));
 }
 bool Scene::remove_volume_constraint(VolumeConstraintId id)
 {
+    topology_version++;
     return volume_constraint_storage.remove(id);
 }
 
@@ -363,10 +382,13 @@ PointsColliderId Scene::add_points_collider(
     collider.compliance = compliance;
     collider.layer = layer;
     collider.mask = mask;
+
+    topology_version++;
     return points_collider_storage.create(std::move(collider));
 }
 bool Scene::remove_points_collider(PointsColliderId id)
 {
+    topology_version++;
     return points_collider_storage.remove(id);
 }
 
@@ -395,11 +417,13 @@ PolygonColliderId Scene::add_polygon_collider(
     collider.compliance = compliance;
     collider.layer = layer;
     collider.mask = mask;
-
+    
+    topology_version++;
     return polygon_collider_storage.create(std::move(collider));
 }
 bool Scene::remove_polygon_collider(PolygonColliderId id)
 {
+    topology_version++;
     return polygon_collider_storage.remove(id);
 }
 
@@ -424,6 +448,8 @@ AngularMotorId Scene::add_angular_motor(
     motor.id4 = id4;
     motor.target_rpm = target_rpm;
     motor.max_torque = max_torque;
+
+    topology_version++;
     return angular_motor_storage.create(std::move(motor));
 }
 
@@ -440,10 +466,12 @@ bool Scene::update_angular_motor(
     motor->target_rpm = target_rpm;
     motor->max_torque = max_torque;
 
+    topology_version++;
     return true;
 }
 bool Scene::remove_angular_motor(AngularMotorId id)
 {
+    topology_version++;
     return angular_motor_storage.remove(id);
 }
 
@@ -472,6 +500,8 @@ AngularServoId Scene::add_angular_servo(
     servo.kp = kp;
     servo.kd = kd;
     servo.max_torque = max_torque;
+
+    topology_version++;
     return angular_servo_storage.create(std::move(servo));
 }
 bool Scene::update_angular_servo(
@@ -491,10 +521,12 @@ bool Scene::update_angular_servo(
     servo->kd = kd;
     servo->max_torque = max_torque;
 
+    topology_version++;
     return true;
 }
 bool Scene::remove_angular_servo(AngularServoId id)
 {
+    topology_version++;
     return angular_servo_storage.remove(id);
 }
 
@@ -509,6 +541,8 @@ void Scene::clear()
     polygon_collider_storage.clear();
     angular_motor_storage.clear();
     angular_servo_storage.clear();
+
+    topology_version++;
 }
 
 glm::vec2 Scene::get_pos(xpbd::ParticleId id) const

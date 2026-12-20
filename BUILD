@@ -10,6 +10,7 @@ CPP_OPTS = [
     "-O3",
     "-march=native",
     "-ffast-math",
+    "-fno-math-errno",
     # "-fsanitize=address",
     # "-g",
 ]
