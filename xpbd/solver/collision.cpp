@@ -13,39 +13,76 @@ namespace xpbd
 
 namespace
 {
-AABB compute_aabb_from_positions(const std::vector<glm::vec2> &positions, uint32_t layer, uint32_t mask) noexcept
+void fill_cache_and_aabb(
+    PointsCache &cache,
+    AABB &out_aabb,
+    const PointsCollider &collider,
+    ParticleStorage &ps) noexcept
 {
+    const size_t n = collider.indices.size();
+
+    cache.positions_size = n;
+    cache.particles.resize(n);
+    cache.positions.resize(n);
+
+    if (n == 0)
+    {
+        out_aabb = AABB{};
+        return;
+    }
+
     AABB current{
         std::numeric_limits<float>::max(),
         -std::numeric_limits<float>::max(),
         std::numeric_limits<float>::max(),
         -std::numeric_limits<float>::max(),
-        layer,
-        mask};
+        collider.layer,
+        collider.mask};
 
-    for (const glm::vec2 &pos : positions)
+    for (size_t j = 0; j < n; ++j)
     {
+        Particle *p = ps.get(collider.indices[j]);
+        const glm::vec2 pos = p ? p->pos : glm::vec2{0.0f};
+
+        cache.particles[j] = p;
+        cache.positions[j] = pos;
+
         current.l = std::min(current.l, pos.x);
         current.r = std::max(current.r, pos.x);
         current.b = std::min(current.b, pos.y);
         current.t = std::max(current.t, pos.y);
     }
 
-    return current;
+    out_aabb = current;
 }
 } // namespace
 
-void prepare_polygon_colliders(
-    std::vector<AABB> &out_aabbs,
-    std::vector<PolygonCache> &out_caches,
-    SpatialHashAABB *optional_spatial_hash,
+void prepare_colliders(
+    std::vector<AABB> &out_polygon_aabbs,
+    std::vector<PolygonCache> &out_polygon_caches,
+    std::vector<AABB> &out_points_aabbs,
+    std::vector<PointsCache> &out_points_caches,
     ParticleStorage &ps,
-    const PolygonColliderStorage &polygon_storage)
+    const PolygonColliderStorage &polygon_storage,
+    const PointsColliderStorage &points_storage,
+    SpatialHashAABB *optional_spatial_hash)
 {
     const size_t polygon_count = polygon_storage.size();
-    out_aabbs.resize(polygon_count);
-    if (out_caches.size() != polygon_count)
-        out_caches.resize(polygon_count);
+    const size_t points_count = points_storage.size();
+
+    out_polygon_aabbs.resize(polygon_count);
+    if (out_polygon_caches.size() != polygon_count)
+        out_polygon_caches.resize(polygon_count);
+
+    out_points_aabbs.resize(points_count);
+    if (out_points_caches.size() != points_count)
+        out_points_caches.resize(points_count);
+
+    for (size_t i = 0; i < polygon_count; ++i)
+        out_polygon_caches[i].culled_polygon_indices.clear();
+
+    for (size_t i = 0; i < points_count; ++i)
+        out_points_caches[i].culled_polygon_indices.clear();
 
     if (optional_spatial_hash)
     {
@@ -55,28 +92,38 @@ void prepare_polygon_colliders(
 
     for (size_t i = 0; i < polygon_count; ++i)
     {
-        const PointsCollider *polygon = polygon_storage.at(i);
-        auto &cache = out_caches[i];
-        const size_t n = polygon ? polygon->indices.size() : 0;
+        const PointsCollider &polygon_collider = *polygon_storage.at(i);
+        auto &cache = out_polygon_caches[i];
+        const size_t n = polygon_collider.indices.size();
 
-        cache.positions_size = n;
-        cache.particles.resize(n);
-        cache.positions.resize(n);
         cache.edges.resize(n);
         cache.edges_len2.resize(n);
 
-        if (n == 0)
+        cache.culled_polygon_indices.push_back(i);
+        for (const PolygonColliderId &culled_poly_id : polygon_collider.culling_polygon_ids)
         {
-            out_aabbs[i] = AABB{};
-            continue;
+            if (!polygon_storage.contains(culled_poly_id))
+                continue;
+
+            const size_t target_idx = culled_poly_id.index;
+            if (target_idx < polygon_count)
+            {
+                cache.culled_polygon_indices.push_back(target_idx);
+                out_polygon_caches[target_idx].culled_polygon_indices.push_back(i);
+            }
         }
 
-        for (size_t j = 0; j < n; ++j)
+        for (const PointsColliderId &culled_points_id : polygon_collider.culling_points_ids)
         {
-            Particle *p = ps.get(polygon->indices[j]);
-            cache.particles[j] = p;
-            cache.positions[j] = p ? p->pos : glm::vec2{0.0f};
+            if (!points_storage.contains(culled_points_id))
+                continue;
+
+            const size_t pts_idx = static_cast<size_t>(culled_points_id.index);
+            if (pts_idx < points_count)
+                out_points_caches[pts_idx].culled_polygon_indices.push_back(i);
         }
+
+        fill_cache_and_aabb(cache, out_polygon_aabbs[i], polygon_collider, ps);
 
         for (size_t j = 0; j < n; ++j)
         {
@@ -84,51 +131,28 @@ void prepare_polygon_colliders(
             cache.edges[j] = edge;
             cache.edges_len2[j] = 1e-12f + glm::dot(edge, edge);
         }
-
-        const AABB aabb = compute_aabb_from_positions(cache.positions, polygon->layer, polygon->mask);
-        out_aabbs[i] = aabb;
-
-        if (optional_spatial_hash)
-            optional_spatial_hash->add_aabb(out_aabbs, i);
     }
-}
-
-void prepare_points_colliders(
-    std::vector<AABB> &out_aabbs,
-    std::vector<PointsCache> &out_caches,
-    ParticleStorage &ps,
-    const PointsColliderStorage &points_storage)
-{
-    const size_t points_count = points_storage.size();
-    out_aabbs.resize(points_count);
-    if (out_caches.size() != points_count)
-        out_caches.resize(points_count);
 
     for (size_t i = 0; i < points_count; ++i)
     {
-        const PointsCollider *collider = points_storage.at(i);
-        auto &cache = out_caches[i];
-        const size_t n = collider ? collider->indices.size() : 0;
+        const PointsCollider &points_collider = *points_storage.at(i);
+        auto &cache = out_points_caches[i];
 
-        cache.positions_size = n;
-        cache.particles.resize(n);
-        cache.positions.resize(n);
-
-        if (n == 0)
+        for (const PolygonColliderId &culled_poly_id : points_collider.culling_polygon_ids)
         {
-            out_aabbs[i] = AABB{};
-            continue;
+            if (!polygon_storage.get(culled_poly_id))
+                continue;
+
+            const size_t poly_idx = static_cast<size_t>(culled_poly_id.index);
+            if (poly_idx < polygon_count)
+                cache.culled_polygon_indices.push_back(poly_idx);
         }
 
-        for (size_t j = 0; j < n; ++j)
-        {
-            Particle *p = ps.get(collider->indices[j]);
-            cache.particles[j] = p;
-            cache.positions[j] = p ? p->pos : glm::vec2{0.0f};
-        }
-
-        out_aabbs[i] = compute_aabb_from_positions(cache.positions, collider->layer, collider->mask);
+        fill_cache_and_aabb(cache, out_points_aabbs[i], points_collider, ps);
     }
+
+    if (optional_spatial_hash)
+        optional_spatial_hash->register_aabbs(out_polygon_aabbs);
 }
 
 void add_point_edge_collision_constraints(

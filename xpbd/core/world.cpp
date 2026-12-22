@@ -140,18 +140,15 @@ void World::step()
 
         {
             ZoneScopedNC("broadphase_prep", tracy::Color::Pink);
-            prepare_polygon_colliders(
+            prepare_colliders(
                 polygon_colliders_aabbs,
                 polygon_caches,
-                use_spatial_hashing ? &spatial_hash_aabb : nullptr,
-                scene.particle_storage,
-                scene.polygon_collider_storage);
-
-            prepare_points_colliders(
                 points_colliders_aabbs,
                 points_caches,
                 scene.particle_storage,
-                scene.points_collider_storage);
+                scene.polygon_collider_storage,
+                scene.points_collider_storage,
+                use_spatial_hashing ? &spatial_hash_aabb : nullptr);
         }
 
         pecc.clear();
@@ -190,10 +187,11 @@ void World::step()
             {
                 {
                     ZoneScopedNC("hash lookup", tracy::Color::Red);
-                    if (source_is_polygon)
-                        spatial_hash_aabb.get_overlapping_aabb_indices(overlapping_aabb_indices, polygon_colliders_aabbs, points_aabb, i);
-                    else
-                        spatial_hash_aabb.get_overlapping_aabb_indices(overlapping_aabb_indices, polygon_colliders_aabbs, points_aabb);
+                    spatial_hash_aabb.get_overlapping_aabb_indices(
+                        overlapping_aabb_indices,
+                        polygon_colliders_aabbs,
+                        points_aabb,
+                        points_cache.culled_polygon_indices);
                 }
 
                 {
@@ -204,9 +202,12 @@ void World::step()
             }
             else
             {
+                const auto &culled = points_cache.culled_polygon_indices;
                 for (size_t target = 0; target < polygon_count; ++target)
                 {
                     if (source_is_polygon && i == target)
+                        continue;
+                    if (std::find(culled.begin(), culled.end(), target) != culled.end())
                         continue;
                     if (!points_aabb.collide(polygon_colliders_aabbs[target]))
                         continue;

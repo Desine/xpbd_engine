@@ -1,4 +1,7 @@
 #include "scene.hpp"
+#include "sol/resolve.hpp"
+#include "storage/handles.hpp"
+#include <cstddef>
 #define SOL_ALL_SAFETIES_ON 1
 #include "sol/sol.hpp"
 #include <filesystem>
@@ -30,12 +33,23 @@ struct Ctx
         return scene.entity_storage.get(id);
     }
 
-    static std::vector<ParticleId> to_vec(const sol::table &t)
+    template <typename T>
+    static std::vector<T> to_vec(const sol::table &t)
     {
-        std::vector<ParticleId> v(t.size());
+        if (!t.valid() || t.get_type() != sol::type::table)
+            return {};
+
+        std::vector<T> v(t.size());
         for (size_t i = 0; i < v.size(); ++i)
-            v[i] = t[i + 1].get<ParticleId>();
+            v[i] = t[i + 1].get<T>();
         return v;
+    }
+
+    template <typename Vec, typename Id>
+    static void push_unique(Vec &vec, Id id)
+    {
+        if (std::find(vec.begin(), vec.end(), id) == vec.end())
+            vec.push_back(id);
     }
 
     sol::table spawn(const std::string &file_name, glm::vec2 offset = {}, std::string entity_name = {})
@@ -80,21 +94,21 @@ struct Ctx
 
     VolumeConstraintId add_volume_constraint(const sol::table &indices, float compliance, float rest_pressure = 1.f)
     {
-        VolumeConstraintId id = scene.add_volume_constraint(to_vec(indices), compliance, rest_pressure);
+        VolumeConstraintId id = scene.add_volume_constraint(to_vec<ParticleId>(indices), compliance, rest_pressure);
         ent()->volume_constraint_ids.push_back(id);
         return id;
     }
 
     PolygonColliderId add_polygon_collider(const sol::table &indices, float static_friction, float kinetic_friction, float compliance, uint32_t layer, uint32_t mask)
     {
-        PolygonColliderId id = scene.add_polygon_collider(to_vec(indices), static_friction, kinetic_friction, compliance, layer, mask);
+        PolygonColliderId id = scene.add_polygon_collider(to_vec<ParticleId>(indices), static_friction, kinetic_friction, compliance, layer, mask);
         ent()->polygon_collider_ids.push_back(id);
         return id;
     }
 
     PointsColliderId add_points_collider(const sol::table &indices, float static_friction, float kinetic_friction, float compliance, uint32_t layer, uint32_t mask)
     {
-        PointsColliderId id = scene.add_points_collider(to_vec(indices), static_friction, kinetic_friction, compliance, layer, mask);
+        PointsColliderId id = scene.add_points_collider(to_vec<ParticleId>(indices), static_friction, kinetic_friction, compliance, layer, mask);
         ent()->points_collider_ids.push_back(id);
         return id;
     }
@@ -111,6 +125,29 @@ struct Ctx
         AngularServoId id = scene.add_angular_servo(p1, p2, p3, p4, glm::radians(target_angle_deg), kp, kd, max_torque);
         ent()->angular_servo_ids.push_back(id);
         return id;
+    }
+
+    void ignore_collision(PolygonColliderId poly_a, PolygonColliderId poly_b)
+    {
+        if (poly_a == poly_b) return;
+
+        if (auto *a = scene.polygon_collider_storage.get(poly_a))
+            push_unique(a->culling_polygon_ids, poly_b);
+        if (auto *b = scene.polygon_collider_storage.get(poly_b))
+            push_unique(b->culling_polygon_ids, poly_a);
+    }
+
+    void ignore_collision(PointsColliderId points, PolygonColliderId poly)
+    {
+        if (auto *pt = scene.points_collider_storage.get(points))
+            push_unique(pt->culling_polygon_ids, poly);
+        if (auto *pl = scene.polygon_collider_storage.get(poly))
+            push_unique(pl->culling_points_ids, points);
+    }
+
+    void ignore_collision(PolygonColliderId poly, PointsColliderId points)
+    {
+        ignore_collision(points, poly);
     }
 };
 
@@ -183,29 +220,62 @@ void init_lua()
                                 "y", &glm::vec2::y);
     lua.new_usertype<ParticleId>("ParticleId");
     lua.new_usertype<EntityId>("EntityId");
-    lua.new_usertype<Ctx>("Ctx",
-                          "id", &Ctx::id,
-                          "spawn", sol::overload([](Ctx &c, const std::string &file_name)
-                                                 { return c.spawn(file_name); }, [](Ctx &c, const std::string &file_name, glm::vec2 offset)
-                                                 { return c.spawn(file_name, offset); }, &Ctx::spawn),
-                          "add_particle", sol::overload([](Ctx &c, glm::vec2 pos, float m)
-                                                        { return c.add_particle(pos, m); }, [](Ctx &c, glm::vec2 pos, float m, std::string n)
-                                                        { return c.add_particle(pos, m, std::move(n)); }, &Ctx::add_particle),
-                          "add_distance_constraint", sol::overload([](Ctx &c, ParticleId a, ParticleId b, float comp)
-                                                                   { return c.add_distance_constraint(a, b, comp); }, [](Ctx &c, ParticleId a, ParticleId b, float comp, float d)
-                                                                   { return c.add_distance_constraint(a, b, comp, d); }, &Ctx::add_distance_constraint),
-                          "add_rail_constraint", sol::overload([](Ctx &c, ParticleId p, ParticleId e1, ParticleId e2, float ca, float cp)
-                                                               { return c.add_rail_constraint(p, e1, e2, ca, cp); }, [](Ctx &c, ParticleId p, ParticleId e1, ParticleId e2, float ca, float cp, bool cl)
-                                                               { return c.add_rail_constraint(p, e1, e2, ca, cp, cl); }, &Ctx::add_rail_constraint),
-                          "add_angle_constraint", sol::overload([](Ctx &c, ParticleId a, ParticleId b, ParticleId d, ParticleId e, float comp)
-                                                                { return c.add_angle_constraint(a, b, d, e, comp); }, [](Ctx &c, ParticleId a, ParticleId b, ParticleId d, ParticleId e, float comp, float deg)
-                                                                { return c.add_angle_constraint(a, b, d, e, comp, deg); }, &Ctx::add_angle_constraint),
-                          "add_volume_constraint", sol::overload([](Ctx &c, const sol::table &idx, float comp)
-                                                                 { return c.add_volume_constraint(idx, comp); }, &Ctx::add_volume_constraint),
-                          "add_polygon_collider", &Ctx::add_polygon_collider,
-                          "add_points_collider", &Ctx::add_points_collider,
-                          "add_angular_motor", &Ctx::add_angular_motor,
-                          "add_angular_servo", &Ctx::add_angular_servo);
+    lua.new_usertype<PolygonColliderId>("PolygonColliderId");
+    lua.new_usertype<PointsColliderId>("PointsColliderId");
+
+    auto ctx_type = lua.new_usertype<Ctx>("Ctx",
+                                          "id", &Ctx::id);
+
+    ctx_type["spawn"] = sol::overload(
+        [](Ctx &c, const std::string &file_name)
+        { return c.spawn(file_name); },
+        [](Ctx &c, const std::string &file_name, glm::vec2 offset)
+        { return c.spawn(file_name, offset); },
+        &Ctx::spawn);
+
+    ctx_type["add_particle"] = sol::overload(
+        [](Ctx &c, glm::vec2 pos, float m)
+        { return c.add_particle(pos, m); },
+        [](Ctx &c, glm::vec2 pos, float m, std::string n)
+        { return c.add_particle(pos, m, std::move(n)); },
+        &Ctx::add_particle);
+
+    ctx_type["add_distance_constraint"] = sol::overload(
+        [](Ctx &c, ParticleId a, ParticleId b, float comp)
+        { return c.add_distance_constraint(a, b, comp); },
+        [](Ctx &c, ParticleId a, ParticleId b, float comp, float d)
+        { return c.add_distance_constraint(a, b, comp, d); },
+        &Ctx::add_distance_constraint);
+
+    ctx_type["add_rail_constraint"] = sol::overload(
+        [](Ctx &c, ParticleId p, ParticleId e1, ParticleId e2, float ca, float cp)
+        { return c.add_rail_constraint(p, e1, e2, ca, cp); },
+        [](Ctx &c, ParticleId p, ParticleId e1, ParticleId e2, float ca, float cp, bool cl)
+        { return c.add_rail_constraint(p, e1, e2, ca, cp, cl); },
+        &Ctx::add_rail_constraint);
+
+    ctx_type["add_angle_constraint"] = sol::overload(
+        [](Ctx &c, ParticleId a, ParticleId b, ParticleId d, ParticleId e, float comp)
+        { return c.add_angle_constraint(a, b, d, e, comp); },
+        [](Ctx &c, ParticleId a, ParticleId b, ParticleId d, ParticleId e, float comp, float deg)
+        { return c.add_angle_constraint(a, b, d, e, comp, deg); },
+        &Ctx::add_angle_constraint);
+
+    ctx_type["add_volume_constraint"] = sol::overload(
+        [](Ctx &c, const sol::table &idx, float comp)
+        { return c.add_volume_constraint(idx, comp); },
+        &Ctx::add_volume_constraint);
+
+    ctx_type["add_polygon_collider"] = &Ctx::add_polygon_collider;
+    ctx_type["add_points_collider"] = &Ctx::add_points_collider;
+
+    ctx_type["add_angular_motor"] = &Ctx::add_angular_motor;
+    ctx_type["add_angular_servo"] = &Ctx::add_angular_servo;
+
+    ctx_type["ignore_collision"] = sol::overload(
+        sol::resolve<void(PolygonColliderId, PolygonColliderId)>(&Ctx::ignore_collision),
+        sol::resolve<void(PointsColliderId, PolygonColliderId)>(&Ctx::ignore_collision),
+        sol::resolve<void(PolygonColliderId, PointsColliderId)>(&Ctx::ignore_collision));
 }
 
 EntityId Scene::spawn_entity(const std::string &file_name, const glm::vec2 &position, std::string entity_name, EntityId parent_id)

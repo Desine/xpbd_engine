@@ -19,6 +19,9 @@ function M.build(e)
 
     e:add_angular_motor(body.bottom_r, body.hub_l, wl.motor_ref1, wl.motor_ref2, v.rpm, v.torque)
     e:add_angular_motor(body.bottom_l, body.hub_r, wr.motor_ref1, wr.motor_ref2, v.rpm, v.torque)
+
+    e:ignore_collision(body.polygon_collider_id, wl.polygon_collider_id)
+    e:ignore_collision(body.polygon_collider_id, wr.polygon_collider_id)
 end
 
 return M

@@ -209,12 +209,12 @@ DistanceConstraintId Scene::add_distance_constraint(
         !particle_storage.contains(id2))
         return {};
 
-    DistanceConstraint dc{};
-    dc.id1 = id1;
-    dc.id2 = id2;
-    dc.min_dist = min_dist;
-    dc.max_dist = max_dist;
-    dc.compliance = compliance;
+    DistanceConstraint dc{
+        id1,
+        id2,
+        min_dist,
+        max_dist,
+        compliance};
 
     topology_version++;
     return distance_constraint_storage.create(std::move(dc));
@@ -239,14 +239,14 @@ RailConstraintId Scene::add_rail_constraint(
         !particle_storage.contains(edge2_id))
         return {};
 
-    RailConstraint rc{};
-    rc.point_id = point_id;
-    rc.edge1_id = edge1_id;
-    rc.edge2_id = edge2_id;
-    rc.clamped = clamped;
-    rc.end_offset = end_offset;
-    rc.compliance_along = compliance_along;
-    rc.compliance_perp = compliance_perp;
+    RailConstraint rc{
+        point_id,
+        edge1_id,
+        edge2_id,
+        clamped,
+        end_offset,
+        compliance_along,
+        compliance_perp};
 
     topology_version++;
     return rail_constraint_storage.create(std::move(rc));
@@ -297,14 +297,14 @@ AngleConstraintId Scene::add_angle_constraint(
         !particle_storage.contains(id4))
         return {};
 
-    AngleConstraint ac{};
-    ac.id1 = id1;
-    ac.id2 = id2;
-    ac.id3 = id3;
-    ac.id4 = id4;
-    ac.min_angle_rad = min_angle_rad;
-    ac.max_angle_rad = max_angle_rad;
-    ac.compliance = compliance;
+    AngleConstraint ac{
+        id1,
+        id2,
+        id3,
+        id4,
+        min_angle_rad,
+        max_angle_rad,
+        compliance};
 
     topology_version++;
     return angle_constraint_storage.create(std::move(ac));
@@ -345,11 +345,11 @@ VolumeConstraintId Scene::add_volume_constraint(
         if (!particle_storage.contains(id))
             return {};
 
-    VolumeConstraint vc{};
-    vc.indices = indices;
-    vc.volume = volume;
-    vc.rest_pressure = rest_pressure;
-    vc.compliance = compliance;
+    VolumeConstraint vc{
+        indices,
+        volume,
+        rest_pressure,
+        compliance};
 
     topology_version++;
     return volume_constraint_storage.create(std::move(vc));
@@ -375,13 +375,15 @@ PointsColliderId Scene::add_points_collider(
         if (!particle_storage.contains(id))
             return {};
 
-    PointsCollider collider{};
-    collider.indices = indices;
-    collider.static_friction = static_friction;
-    collider.kinetic_friction = kinetic_friction;
-    collider.compliance = compliance;
-    collider.layer = layer;
-    collider.mask = mask;
+    PointsCollider collider{
+        indices,
+        static_friction,
+        kinetic_friction,
+        compliance,
+        layer,
+        mask,
+        {},
+        {}};
 
     topology_version++;
     return points_collider_storage.create(std::move(collider));
@@ -409,15 +411,16 @@ PolygonColliderId Scene::add_polygon_collider(
             return {};
     }
 
-    PointsCollider collider{};
+    PointsCollider collider{
+        indices,
+        static_friction,
+        kinetic_friction,
+        compliance,
+        layer,
+        mask,
+        {},
+        {}};
 
-    collider.indices = indices;
-    collider.static_friction = static_friction;
-    collider.kinetic_friction = kinetic_friction;
-    collider.compliance = compliance;
-    collider.layer = layer;
-    collider.mask = mask;
-    
     topology_version++;
     return polygon_collider_storage.create(std::move(collider));
 }
@@ -441,13 +444,13 @@ AngularMotorId Scene::add_angular_motor(
         !particle_storage.contains(id4))
         return {};
 
-    AngularMotor motor{};
-    motor.id1 = id1;
-    motor.id2 = id2;
-    motor.id3 = id3;
-    motor.id4 = id4;
-    motor.target_rpm = target_rpm;
-    motor.max_torque = max_torque;
+    AngularMotor motor{
+        id1,
+        id2,
+        id3,
+        id4,
+        target_rpm,
+        max_torque};
 
     topology_version++;
     return angular_motor_storage.create(std::move(motor));
@@ -491,15 +494,15 @@ AngularServoId Scene::add_angular_servo(
         !particle_storage.contains(id4))
         return {};
 
-    AngularServo servo{};
-    servo.id1 = id1;
-    servo.id2 = id2;
-    servo.id3 = id3;
-    servo.id4 = id4;
-    servo.target_angle_rad = target_angle;
-    servo.kp = kp;
-    servo.kd = kd;
-    servo.max_torque = max_torque;
+    AngularServo servo{
+        id1,
+        id2,
+        id3,
+        id4,
+        target_angle,
+        kp,
+        kd,
+        max_torque};
 
     topology_version++;
     return angular_servo_storage.create(std::move(servo));

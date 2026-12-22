@@ -134,6 +134,7 @@ void show_perf_stats(float render_fps, float step_ms, float budget_ms)
     if (scroll)
         display_offset = (write_pos + 1) % n;
 
+    // Render
     ImGui::Text("Render: %.0f FPS (min: %.0f)", smooth_fps, min_render_fps);
 
     ImGui::PlotLines("##RenderFPS", fps_hist, static_cast<int>(n), display_offset,
@@ -159,6 +160,10 @@ void show_perf_stats(float render_fps, float step_ms, float budget_ms)
     else
         ImGui::Text("(%.0f%%)", peak_load_pct);
 
+    const float max_plot_pct = std::max(100.0f, peak_load_pct);
+    ImGui::PlotLines("##PhysicsLoad", load_hist, static_cast<int>(n), display_offset,
+                     "Physics Load (%)", 0.0f, max_plot_pct, ImVec2(0, 80));
+
     // Controls
     if (ImGui::Button("Toggle scroll"))
         scroll = !scroll;
@@ -172,6 +177,7 @@ void show_perf_stats(float render_fps, float step_ms, float budget_ms)
 
     ImGui::Separator();
 }
+
 
 void spawn_many(
     xpbd::World &world,

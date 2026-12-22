@@ -43,11 +43,11 @@ function M.build(e)
     e:add_angle_constraint(br, bl, br, hl, 0.0, -8.0, 5.0)
     e:add_angle_constraint(bl, br, bl, hr, 0.0, -5.0, 8.0)
 
-    e:add_polygon_collider(hull, 0.1, 0.3, 0.0000001, 1, 1)
-    e:add_points_collider({
-        hl,
-        hr
-    }, 0.1, 0.3, 0.0, 2, 1)
+    local polygon_collider_id = e:add_polygon_collider(hull, 0.1, 0.3, 0.0000001, 1, 1)
+    -- e:add_points_collider({
+    --     hl,
+    --     hr
+    -- }, 0.1, 0.3, 0.0, 2, 1)
 
     e:add_angular_servo(br, bl, br, hl, v.target_angle, v.kp, v.kd, v.max_torque)
     e:add_angular_servo(bl, br, bl, hr, -v.target_angle, v.kp, v.kd, v.max_torque)
@@ -56,7 +56,8 @@ function M.build(e)
         bottom_l = bl,
         bottom_r = br,
         hub_l = hl,
-        hub_r = hr
+        hub_r = hr,
+        polygon_collider_id = polygon_collider_id
     }
 end
 

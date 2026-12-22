@@ -1,5 +1,6 @@
 #pragma once
 #include "glm/glm.hpp"
+#include <cstddef>
 #include <vector>
 #include <cmath>
 #include <algorithm>
@@ -90,30 +91,44 @@ public:
             query_stamp.resize(max_aabbs, 0);
     }
 
-    void add_aabb(const std::vector<AABB> &polygon_colliders_aabbs, size_t polygon_index)
+    void register_aabbs(const std::vector<AABB> &polygon_colliders_aabbs)
     {
         int startX, endX, startY, endY;
-        get_cell_range(polygon_colliders_aabbs[polygon_index], startX, endX, startY, endY);
 
-        for (int cy = startY; cy <= endY; ++cy)
+        for (size_t i = 0; i < polygon_colliders_aabbs.size(); i++)
         {
-            for (int cx = startX; cx <= endX; ++cx)
+            get_cell_range(polygon_colliders_aabbs[i], startX, endX, startY, endY);
+
+            for (int cy = startY; cy <= endY; ++cy)
             {
-                Bucket &bucket = buckets[hash_coords(cx, cy)];
-                if (bucket.gen != current_gen)
+                for (int cx = startX; cx <= endX; ++cx)
                 {
-                    bucket.gen = current_gen;
-                    bucket.ids.clear();
+                    Bucket &bucket = buckets[hash_coords(cx, cy)];
+                    if (bucket.gen != current_gen)
+                    {
+                        bucket.gen = current_gen;
+                        bucket.ids.clear();
+                    }
+                    bucket.ids.push_back(i);
                 }
-                bucket.ids.push_back(polygon_index);
             }
         }
     }
 
-    void get_overlapping_aabb_indices(std::vector<size_t> &out, const std::vector<AABB> &polygon_colliders_aabbs, const AABB &aabb, size_t exclude_index = -1) const
+    void get_overlapping_aabb_indices(
+        std::vector<size_t> &out,
+        const std::vector<AABB> &polygon_colliders_aabbs,
+        const AABB &aabb,
+        const std::vector<uint32_t> &culled_indices) const
     {
         out.clear();
         next_query_stamp();
+
+        for (size_t culled_idx : culled_indices)
+        {
+            if (culled_idx < query_stamp.size())
+                query_stamp[culled_idx] = current_query;
+        }
 
         int startX, endX, startY, endY;
         get_cell_range(aabb, startX, endX, startY, endY);
@@ -128,7 +143,7 @@ public:
 
                 for (size_t id : bucket.ids)
                 {
-                    if (id == exclude_index || query_stamp[id] == current_query)
+                    if (query_stamp[id] == current_query)
                         continue;
 
                     query_stamp[id] = current_query;

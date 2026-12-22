@@ -4,6 +4,7 @@
 #include "xpbd/solver/spatial_hashing.hpp"
 
 #include "glm/glm.hpp"
+#include <cstdint>
 #include <vector>
 
 namespace xpbd
@@ -16,6 +17,8 @@ struct PointsCollider
     float compliance;
     uint32_t layer;
     uint32_t mask;
+    std::vector<PolygonColliderId> culling_polygon_ids;
+    std::vector<PointsColliderId> culling_points_ids;
 };
 
 struct PointsCache
@@ -23,6 +26,7 @@ struct PointsCache
     size_t positions_size = 0;
     std::vector<Particle *> particles;
     std::vector<glm::vec2> positions;
+    std::vector<uint32_t> culled_polygon_indices;
 };
 struct PolygonCache : PointsCache
 {
